@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Brief Submitted — Style By Fiza",
   description:
     "Your bespoke customization brief has been submitted. We will review it and get back to you within 48 hours.",
+  robots: { index: false, follow: false },
 };
 
 // Feature temporarily removed from customer-facing frontend; preserved for future use.

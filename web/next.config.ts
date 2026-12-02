@@ -47,8 +47,10 @@ function buildRemotePatterns() {
 const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   serverExternalPackages: ["@prisma/client", "pg"],
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: buildRemotePatterns(),
     localPatterns: [
       {

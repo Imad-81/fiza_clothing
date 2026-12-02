@@ -1,26 +1,29 @@
 import type { MetadataRoute } from "next";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+import { siteUrl } from "@/lib/urls";
 
 export default function robots(): MetadataRoute.Robots {
+  const baseUrl = siteUrl();
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-      disallow: [
-        "/admin",
-        "/customize",
-        "/sign-in",
-        "/sign-up",
-        "/orders",
-        "/place-order",
-        "/profile",
-        "/status",
-        "/wishlist",
-        "/cart",
-        "/api/",
-      ],
-    },
-    sitemap: `${siteUrl}/sitemap.xml`,
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/shop/", "/product/"],
+        disallow: [
+          "/admin",
+          "/customize",
+          "/sign-in",
+          "/sign-up",
+          "/orders",
+          "/place-order",
+          "/profile",
+          "/status",
+          "/wishlist",
+          "/cart",
+          "/api/",
+        ],
+      },
+    ],
+    sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

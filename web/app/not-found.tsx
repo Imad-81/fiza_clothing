@@ -32,4 +32,5 @@ export default function NotFound() {
 export const metadata: Metadata = {
   title: { absolute: "404 — Page Not Found | Style By Fiza" },
   description: "The page you're looking for doesn't exist. Browse our collection or go back home.",
+  robots: { index: false, follow: false },
 };

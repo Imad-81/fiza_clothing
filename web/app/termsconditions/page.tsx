@@ -4,7 +4,19 @@ import { PolicyLayout, PolicySection } from "@/components/policy-layout";
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description: "Style By Fiza's terms and conditions governing the use of our website and services.",
-  openGraph: { title: "Terms & Conditions | Style By Fiza" },
+  alternates: { canonical: "/termsconditions" },
+  openGraph: {
+    title: "Terms & Conditions | Style By Fiza",
+    description: "Style By Fiza's terms and conditions governing the use of our website and services.",
+    url: "/termsconditions",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza Terms & Conditions" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Terms & Conditions | Style By Fiza",
+    description: "Style By Fiza's terms and conditions governing the use of our website and services.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const sections = [

@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Customize — Style By Fiza",
   description:
     "Design and order bespoke wear handcrafted to your exact specifications. Choose silhouettes, necklines, sleeves, fabrics, and styling.",
+  robots: { index: false, follow: false },
   openGraph: {
     title: "Bespoke Customization — Style By Fiza",
     description:

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
@@ -13,8 +14,7 @@ import RecentlyViewedTracker from "@/components/recently-viewed-tracker";
 import RecentlyViewed from "@/components/recently-viewed";
 import { JsonLd } from "@/components/json-ld";
 import { productJsonLd, breadcrumbJsonLd } from "@/lib/json-ld";
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+import { absoluteUrl, siteUrl } from "@/lib/urls";
 
 interface Props {
   params: Promise<{ productId: string }>;
@@ -25,25 +25,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await fetchProductById(productId);
 
   if (!product) {
-    return { title: { absolute: "Product Not Found | Style By Fiza" } };
+    return {
+      title: { absolute: "Product Not Found | Style By Fiza" },
+      robots: { index: false, follow: false },
+    };
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const primaryImg =
+    product.images.length > 0 && product.images[0]
+      ? absoluteUrl(product.images[0])
+      : "/opengraph-image";
+  const priceText = `₹${product.price.toLocaleString("en-IN")}`;
+  const description = `${product.name} — ${priceText}. ${product.description}`.slice(0, 160);
 
   return {
     title: product.name,
-    description: `${product.name} — ₹${product.price.toLocaleString("en-IN")}. ${product.description}`,
+    description,
     openGraph: {
       title: `${product.name} | Style By Fiza`,
-      description: `${product.name} — ₹${product.price.toLocaleString("en-IN")}. ${product.description}`,
-      images: product.images.length > 0 && product.images[0]
-        ? [product.images[0].startsWith("http") ? product.images[0] : `${siteUrl}${product.images[0]}`]
-        : undefined,
+      description,
+      url: `/product/${productId}`,
+      images: [{ url: primaryImg, alt: product.name }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${product.name} | Style By Fiza`,
-      description: `${product.name} — ₹${product.price.toLocaleString("en-IN")}.`,
+      description: `${product.name} — ${priceText} at Style By Fiza.`,
+      images: [primaryImg],
     },
     alternates: {
       canonical: `/product/${productId}`,
@@ -52,6 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Props) {
+  const baseUrl = siteUrl();
   const { productId } = await params;
   const product = await fetchProductById(productId);
 
@@ -80,18 +89,42 @@ export default async function ProductPage({ params }: Props) {
 
   return (
     <>
-      <JsonLd data={productJsonLd(product, siteUrl)} />
+      <JsonLd data={productJsonLd(product, baseUrl)} />
       <JsonLd
         data={breadcrumbJsonLd([
-          { name: "Home", url: `${siteUrl}/` },
-          { name: "Collection", url: `${siteUrl}/shop/collection` },
+          { name: "Home", url: `${baseUrl}/` },
+          { name: "Collection", url: `${baseUrl}/shop/collection` },
           ...(subCategoryMatch
-            ? [{ name: product.subCategory, url: `${siteUrl}/shop/${subCategoryMatch.slug}` }]
+            ? [{ name: product.subCategory, url: `${baseUrl}/shop/${subCategoryMatch.slug}` }]
             : []),
-          { name: product.name, url: `${siteUrl}/product/${product.id}` },
+          { name: product.name, url: `${baseUrl}/product/${product.id}` },
         ])}
       />
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-brand-text/55">
+        <Link href="/" className="transition-colors hover:text-brand-primary">
+          Home
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link href="/shop/collection" className="transition-colors hover:text-brand-primary">
+          Collection
+        </Link>
+        {subCategoryMatch && (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link
+              href={`/shop/${subCategoryMatch.slug}`}
+              className="transition-colors hover:text-brand-primary"
+            >
+              {product.subCategory}
+            </Link>
+          </>
+        )}
+        <span aria-hidden="true">/</span>
+        <span className="truncate text-brand-primary" aria-current="page">
+          {product.name}
+        </span>
+      </nav>
       <RecentlyViewedTracker product={slim} />
 
       <div className="flex flex-col gap-10 lg:flex-row">

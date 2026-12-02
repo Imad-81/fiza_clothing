@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -214,7 +215,7 @@ export type ProductDetailSelect = Prisma.ProductGetPayload<{
   };
 }>;
 
-export async function fetchProductById(
+export const fetchProductById = cache(async function fetchProductById(
   id: string,
 ): Promise<ProductDetailSelect | null> {
   return prisma.product.findFirst({
@@ -235,9 +236,9 @@ export async function fetchProductById(
       createdAt: true,
     },
   });
-}
+});
 
-export async function fetchRelatedProducts(
+export const fetchRelatedProducts = cache(async function fetchRelatedProducts(
   subCategory: string,
   excludeId: string,
 ): Promise<ProductCardSelect[]> {
@@ -256,9 +257,9 @@ export async function fetchRelatedProducts(
       inStock: true,
     },
   });
-}
+});
 
-export async function fetchAllCategories(): Promise<CategorySelect[]> {
+export const fetchAllCategories = cache(async function fetchAllCategories(): Promise<CategorySelect[]> {
   return prisma.category.findMany({
     select: {
       id: true,
@@ -270,7 +271,7 @@ export async function fetchAllCategories(): Promise<CategorySelect[]> {
     },
     orderBy: { name: "asc" },
   });
-}
+});
 
 export async function findCategoryByName(
   name: string,

@@ -1,11 +1,30 @@
 import type { Metadata } from "next";
 import Accordion from "@/components/accordion";
 import type { AccordionItem } from "@/components/accordion";
+import { JsonLd } from "@/components/json-ld";
+import { breadcrumbJsonLd, faqPageJsonLd } from "@/lib/json-ld";
+import { siteUrl } from "@/lib/urls";
 
 export const metadata: Metadata = {
   title: "FAQs",
   description: "Find answers to common questions about orders, shipping, returns, and products at Style By Fiza.",
-  openGraph: { title: "FAQs | Style By Fiza" },
+  alternates: {
+    canonical: "/faqs",
+  },
+  openGraph: {
+    title: "FAQs | Style By Fiza",
+    description:
+      "Find answers to common questions about orders, shipping, returns, and products at Style By Fiza.",
+    url: "/faqs",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza FAQs" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FAQs | Style By Fiza",
+    description:
+      "Find answers to common questions about orders, shipping, returns, and products at Style By Fiza.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const orders: AccordionItem[] = [
@@ -51,8 +70,22 @@ const products: AccordionItem[] = [
 ];
 
 export default function FaqsPage() {
+  const baseUrl = siteUrl();
+  const allFaqs = [...orders, ...shipping, ...returns, ...products].map((item) => ({
+    question: item.title,
+    answer: typeof item.content === "string" ? item.content : "",
+  }));
+
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
+    <>
+      <JsonLd data={faqPageJsonLd(allFaqs, `${baseUrl}/faqs`)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: `${baseUrl}/` },
+          { name: "FAQs", url: `${baseUrl}/faqs` },
+        ])}
+      />
+      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <h1 className="text-3xl font-bold tracking-tight text-brand-primary sm:text-4xl">
         Frequently Asked Questions
       </h1>
@@ -79,6 +112,7 @@ export default function FaqsPage() {
         <h2 className="mb-4 text-xl font-semibold text-brand-primary">Products</h2>
         <Accordion items={products} />
       </section>
-    </div>
+      </div>
+    </>
   );
 }

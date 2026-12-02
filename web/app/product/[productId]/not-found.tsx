@@ -21,4 +21,5 @@ export default function ProductNotFound() {
 export const metadata: Metadata = {
   title: { absolute: "Product Not Found | Style By Fiza" },
   description: "The product you're looking for doesn't exist or has been removed.",
+  robots: { index: false, follow: false },
 };

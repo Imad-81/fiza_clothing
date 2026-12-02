@@ -5,10 +5,22 @@ export const metadata: Metadata = {
   title: "Support",
   description:
     "Get help with your Style By Fiza orders. Find FAQs, track your order, or contact our support team.",
+  alternates: {
+    canonical: "/support",
+  },
   openGraph: {
     title: "Support | Style By Fiza",
     description:
       "Get help with your Style By Fiza orders. Find FAQs, track your order, or contact our support team.",
+    url: "/support",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza Support" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Support | Style By Fiza",
+    description:
+      "Get help with your Style By Fiza orders. Find FAQs, track your order, or contact our support team.",
+    images: ["/opengraph-image"],
   },
 };
 

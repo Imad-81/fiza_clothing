@@ -4,7 +4,19 @@ import { PolicyLayout, PolicySection } from "@/components/policy-layout";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "Style By Fiza's privacy policy explaining how we collect, use, and protect your data.",
-  openGraph: { title: "Privacy Policy | Style By Fiza" },
+  alternates: { canonical: "/privacypolicy" },
+  openGraph: {
+    title: "Privacy Policy | Style By Fiza",
+    description: "Style By Fiza's privacy policy explaining how we collect, use, and protect your data.",
+    url: "/privacypolicy",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza Privacy Policy" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy Policy | Style By Fiza",
+    description: "Style By Fiza's privacy policy explaining how we collect, use, and protect your data.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const sections = [

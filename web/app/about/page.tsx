@@ -1,13 +1,28 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/json-ld";
+import { aboutPageJsonLd, breadcrumbJsonLd } from "@/lib/json-ld";
+import { siteUrl } from "@/lib/urls";
 
 export const metadata: Metadata = {
   title: "About Us",
   description:
     "Discover the story behind Style By Fiza — chic, contemporary ready-to-wear fashion designed for effortless elegance.",
+  alternates: {
+    canonical: "/about",
+  },
   openGraph: {
     title: "About Us | Style By Fiza",
     description:
       "Discover the story behind Style By Fiza — chic, contemporary ready-to-wear fashion designed for effortless elegance.",
+    url: "/about",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "About Style By Fiza" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "About Us | Style By Fiza",
+    description:
+      "Discover the story behind Style By Fiza — chic, contemporary ready-to-wear fashion designed for effortless elegance.",
+    images: ["/opengraph-image"],
   },
 };
 
@@ -35,8 +50,17 @@ const values = [
 ];
 
 export default function AboutPage() {
+  const baseUrl = siteUrl();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-24">
+    <>
+      <JsonLd data={aboutPageJsonLd(`${baseUrl}/about`, baseUrl)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: `${baseUrl}/` },
+          { name: "About Us", url: `${baseUrl}/about` },
+        ])}
+      />
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-24">
       <h1 className="font-display text-4xl font-bold text-brand-primary sm:text-5xl">
         About Style By Fiza
       </h1>
@@ -86,6 +110,7 @@ export default function AboutPage() {
           ))}
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

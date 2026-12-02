@@ -55,7 +55,7 @@ export default async function CategoryCards() {
               {cat.image ? (
                 <Image
                   src={cat.image}
-                  alt={cat.name}
+                  alt={`${cat.name} ready-to-wear collection at Style By Fiza`}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 58vw"
                   className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.06] group-hover:[object-position:80%_50%]"

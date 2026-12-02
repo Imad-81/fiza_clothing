@@ -22,4 +22,5 @@ export default function OrderNotFound() {
 export const metadata: Metadata = {
   title: { absolute: "Order Not Found | Style By Fiza" },
   description: "This order could not be found. It may have been removed or the link is incorrect.",
+  robots: { index: false, follow: false },
 };

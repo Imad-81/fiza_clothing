@@ -48,17 +48,26 @@ const ibmPlexMono = IBM_Plex_Mono({
   weight: ["400", "500", "700"],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+import { siteUrl } from "@/lib/urls";
+
+const baseUrl = siteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(baseUrl),
   title: {
     template: "%s | Style By Fiza",
     default: "Style By Fiza | Online Ready to Wear",
   },
   description:
-    "Discover chic, contemporary ready-to-wear clothing at Style By Fiza. Shop kurtis, kurti sets, dresses, and boutique fashion.",
+    "Discover chic, contemporary ready-to-wear clothing at Style By Fiza. Shop kurtis, kurti sets, dresses, and boutique fashion across India.",
   applicationName: "Style By Fiza",
+  category: "fashion",
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -71,10 +80,11 @@ export const metadata: Metadata = {
   },
   keywords: [
     "ready to wear",
-    "women fashion",
+    "women fashion India",
     "kurtis",
     "kurti sets",
     "anarkalis",
+    "ethnic wear online",
     "Style By Fiza",
     "boutique fashion",
     "online ready to wear",
@@ -83,14 +93,29 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Style By Fiza",
     locale: "en_IN",
-    url: "/",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Style By Fiza — Online Ready to Wear",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
+    images: ["/opengraph-image"],
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
 };
 

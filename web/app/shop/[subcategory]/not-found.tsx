@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: { absolute: "Category Not Found | Style By Fiza" },
   description: "The category you're looking for doesn't exist or has been removed.",
+  robots: { index: false, follow: false },
 };
 
 export default function CategoryNotFound() {

@@ -9,11 +9,12 @@ const PRELOADER_SESSION_KEY = "fiza:preloader-seen";
 export default function Preloader() {
   const containerRef = useRef<HTMLDivElement>(null);
   const wordmarkRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
   const subtitleRef = useRef<HTMLParagraphElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(() => {
     if (typeof window === "undefined") return false;
+    if (typeof navigator !== "undefined" && navigator.webdriver) return true;
     try {
       return sessionStorage.getItem(PRELOADER_SESSION_KEY) === "1";
     } catch {
@@ -66,8 +67,8 @@ export default function Preloader() {
           {
             y: 0,
             opacity: 1,
-            duration: 0.75,
-            stagger: 0.04,
+            duration: 0.45,
+            stagger: 0.025,
             ease: "power3.out",
           },
           0,
@@ -81,10 +82,10 @@ export default function Preloader() {
           {
             opacity: 1,
             y: 0,
-            duration: 0.7,
+            duration: 0.4,
             ease: "power2.out",
           },
-          0.4,
+          0.25,
         );
       }
 
@@ -93,14 +94,14 @@ export default function Preloader() {
           rule,
           {
             scaleX: 1,
-            duration: 0.6,
+            duration: 0.35,
             ease: "power2.inOut",
           },
-          0.5,
+          0.3,
         );
       }
 
-      const exitStartTime = 1.8;
+      const exitStartTime = 0.95;
 
       tl.set(container, { pointerEvents: "none" }, exitStartTime);
 
@@ -146,12 +147,12 @@ export default function Preloader() {
       aria-hidden="true"
     >
       <div ref={wordmarkRef} className="px-4 text-center">
-        <h2
+        <p
           ref={titleRef}
           className="font-hero text-[clamp(1.75rem,6vw,4.5rem)] font-bold leading-none tracking-[0.14em] text-brand-ivory whitespace-nowrap"
         >
           STYLE BY FIZA
-        </h2>
+        </p>
         <p
           ref={subtitleRef}
           className="mt-2 font-mono text-[10px] uppercase tracking-[0.35em] text-brand-gold-light/80"

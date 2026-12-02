@@ -150,7 +150,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             <>
               <Image
                 src={primaryImage}
-                alt={product.name}
+                alt={`${product.name} — ready-to-wear view`}
                 fill
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
@@ -159,7 +159,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               {hasSecondImage && !img2Error && (
                 <Image
                   src={secondImage}
-                  alt={product.name}
+                  alt={`${product.name} — alternate view`}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"

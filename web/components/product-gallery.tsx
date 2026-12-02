@@ -69,7 +69,7 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
         ) : (
           <Image
             src={currentSrc}
-            alt={name}
+            alt={`${name} — view ${currentIndex + 1}`}
             fill
             sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover transition-transform duration-200"

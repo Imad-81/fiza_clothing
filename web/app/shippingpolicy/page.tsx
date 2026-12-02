@@ -4,7 +4,19 @@ import { PolicyLayout, PolicySection } from "@/components/policy-layout";
 export const metadata: Metadata = {
   title: "Shipping Policy",
   description: "Style By Fiza's shipping policy for domestic orders across India.",
-  openGraph: { title: "Shipping Policy | Style By Fiza" },
+  alternates: { canonical: "/shippingpolicy" },
+  openGraph: {
+    title: "Shipping Policy | Style By Fiza",
+    description: "Style By Fiza's shipping policy for domestic orders across India.",
+    url: "/shippingpolicy",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza Shipping Policy" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Shipping Policy | Style By Fiza",
+    description: "Style By Fiza's shipping policy for domestic orders across India.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const sections = [

@@ -4,7 +4,19 @@ import { PolicyLayout, PolicySection } from "@/components/policy-layout";
 export const metadata: Metadata = {
   title: "Refund Policy",
   description: "Style By Fiza's refund and return policy for ready-to-wear fashion.",
-  openGraph: { title: "Refund Policy | Style By Fiza" },
+  alternates: { canonical: "/refundpolicy" },
+  openGraph: {
+    title: "Refund Policy | Style By Fiza",
+    description: "Style By Fiza's refund and return policy for ready-to-wear fashion.",
+    url: "/refundpolicy",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Style By Fiza Refund Policy" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Refund Policy | Style By Fiza",
+    description: "Style By Fiza's refund and return policy for ready-to-wear fashion.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const sections = [
