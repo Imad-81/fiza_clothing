@@ -49,7 +49,7 @@ export default async function EditProductPage({ params }: Props) {
           <span aria-hidden>&larr;</span> Back to products
         </Link>
         <Link
-          href={`/shop/${product.slug}`}
+          href={`/product/${productId}`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 rounded-lg border border-brand-primary/15 bg-white px-3 py-1.5 text-xs font-medium text-brand-gold hover:underline min-h-[36px]"

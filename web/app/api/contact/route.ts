@@ -4,27 +4,27 @@ import { successResponse, errorResponse } from "@/lib/api-response";
 
 export const POST = withErrorHandler(async (req: Request) => {
   const body = (await req.json()) as {
-    name?: string;
-    email?: string;
-    subject?: string;
-    message?: string;
+    name?: unknown;
+    email?: unknown;
+    subject?: unknown;
+    message?: unknown;
   };
 
   const errors: Record<string, string[]> = {};
 
-  if (!body.name || body.name.trim().length < 2) {
+  if (typeof body?.name !== "string" || body.name.trim().length < 2) {
     errors.name = ["Name must be at least 2 characters"];
   }
   if (
-    !body.email ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
+    typeof body?.email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())
   ) {
     errors.email = ["Invalid email address"];
   }
-  if (!body.subject || body.subject.trim().length < 3) {
+  if (typeof body?.subject !== "string" || body.subject.trim().length < 3) {
     errors.subject = ["Subject must be at least 3 characters"];
   }
-  if (!body.message || body.message.trim().length < 10) {
+  if (typeof body?.message !== "string" || body.message.trim().length < 10) {
     errors.message = ["Message must be at least 10 characters"];
   }
 
@@ -34,10 +34,10 @@ export const POST = withErrorHandler(async (req: Request) => {
 
   await prisma.contactMessage.create({
     data: {
-      name: body.name!.trim(),
-      email: body.email!.trim(),
-      subject: body.subject!.trim(),
-      message: body.message!.trim(),
+      name: (body.name as string).trim(),
+      email: (body.email as string).trim(),
+      subject: (body.subject as string).trim(),
+      message: (body.message as string).trim(),
     },
   });
 

@@ -75,6 +75,7 @@ export default function SectionReveal({ children, className }: Props) {
           stagger: 0.07,
           duration: 0.85,
           ease: "power4.inOut",
+          immediateRender: false,
         },
         "-=0.2",
       );
@@ -82,7 +83,14 @@ export default function SectionReveal({ children, className }: Props) {
       tl.fromTo(
         cards,
         { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, stagger: 0.07, duration: 0.5, ease: "power2.out" },
+        {
+          opacity: 1,
+          y: 0,
+          stagger: 0.07,
+          duration: 0.5,
+          ease: "power2.out",
+          immediateRender: false,
+        },
         "-=0.55",
       );
     },

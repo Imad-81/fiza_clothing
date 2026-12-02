@@ -74,7 +74,7 @@ const SHOW_CUSTOMIZE = false;
 export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const loggedIn = !!session;
 
   const tabParam =
@@ -169,17 +169,29 @@ export default function OrdersPage() {
     };
   }, [loggedIn, retryKey]);
 
+  if (sessionPending) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-8 space-y-2">
+          <div className="h-8 w-40 rounded bg-brand-primary/10" />
+          <div className="h-4 w-64 rounded bg-brand-primary/5" />
+        </div>
+        <OrdersSkeleton />
+      </div>
+    );
+  }
+
   if (!loggedIn) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-20 text-center">
         <h1 className="text-3xl font-semibold text-brand-primary">
-          My Orders & Customizations
+          My Orders
         </h1>
         <p className="mt-3 text-brand-text/60">
-          Sign in to view your order history and track customization requests.
+          Sign in to view your order history.
         </p>
         <Link
-          href="/sign-in"
+          href="/sign-in?callbackURL=%2Forders"
           className="mt-8 rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90"
         >
           Sign In

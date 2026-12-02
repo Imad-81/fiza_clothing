@@ -118,6 +118,8 @@ model Order {
   paymentProof  String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  @@index([paymentId])
 }
 
 model OrderItem {
@@ -140,6 +142,8 @@ model CartItem {
   size      String
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
+
+  @@unique([userId, productId, size])
 }
 
 model WishlistItem {
@@ -149,6 +153,8 @@ model WishlistItem {
   productId String
   product   Product  @relation(fields: [productId], references: [id])
   createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
 }
 
 model Address {

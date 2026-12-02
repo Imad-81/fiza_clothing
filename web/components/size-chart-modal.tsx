@@ -73,12 +73,12 @@ export default function SizeChartModal({ open, onClose }: SizeChartModalProps) {
   );
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-      document.addEventListener("keydown", handleKeyDown);
-    }
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open, handleKeyDown]);
@@ -162,7 +162,7 @@ export default function SizeChartModal({ open, onClose }: SizeChartModalProps) {
             <button
               role="tab"
               aria-selected={tab === "women"}
-              aria-controls="size-chart-panel-women"
+              aria-controls="size-chart-panel"
               onClick={() => setTab("women")}
               className={`rounded-md px-4 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.12em] transition-all ${
                 tab === "women"
@@ -175,7 +175,7 @@ export default function SizeChartModal({ open, onClose }: SizeChartModalProps) {
             <button
               role="tab"
               aria-selected={tab === "men"}
-              aria-controls="size-chart-panel-men"
+              aria-controls="size-chart-panel"
               onClick={() => setTab("men")}
               className={`rounded-md px-4 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.12em] transition-all ${
                 tab === "men"
@@ -221,7 +221,7 @@ export default function SizeChartModal({ open, onClose }: SizeChartModalProps) {
 
         {/* Table Container */}
         <div
-          id={`size-chart-panel-${tab}`}
+          id="size-chart-panel"
           role="tabpanel"
           className="mt-4 overflow-hidden rounded-xl border border-brand-primary/10 bg-white shadow-xs"
         >

@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   ORDER_STATUSES,
+  adminStatusLabel,
   statusBadgeColor,
 } from "@/lib/order-status";
 
@@ -51,7 +52,9 @@ export function OrdersListClient({
   const [total, setTotal] = useState(initialTotal);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [search, setSearch] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
   const limit = initialLimit;
@@ -59,6 +62,7 @@ export function OrdersListClient({
   const fetchOrders = useCallback(
     async (q: string, status: string, p: number) => {
       setLoading(true);
+      setErrorMsg("");
       try {
         const params = new URLSearchParams();
         if (q) params.set("q", q);
@@ -69,10 +73,14 @@ export function OrdersListClient({
         const res = await fetch(`/api/admin/orders?${params}`);
         const json = await res.json();
 
-        if (json.success) {
+        if (res.ok && json.success) {
           setOrders(json.data.orders);
           setTotal(json.data.pagination.total);
+        } else {
+          setErrorMsg(json?.message || "Failed to load orders");
         }
+      } catch {
+        setErrorMsg("Network error while loading orders.");
       } finally {
         setLoading(false);
       }
@@ -82,6 +90,7 @@ export function OrdersListClient({
 
   const handleFilter = (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmittedSearch(search);
     setPage(1);
     fetchOrders(search, statusFilter, 1);
   };
@@ -115,6 +124,7 @@ export function OrdersListClient({
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
+              setSubmittedSearch(search);
               setPage(1);
               fetchOrders(search, e.target.value, 1);
             }}
@@ -124,7 +134,7 @@ export function OrdersListClient({
             <option value="pending">Pending Verification</option>
             {ORDER_STATUSES.filter((s) => s !== "pending").map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}
+                {adminStatusLabel(s)}
               </option>
             ))}
             <option value="cancelled">Cancelled</option>
@@ -139,6 +149,12 @@ export function OrdersListClient({
           </button>
         </div>
       </form>
+
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Mobile Card View (< md) */}
       <div className="block md:hidden space-y-3">
@@ -220,7 +236,7 @@ export function OrdersListClient({
                       : "bg-brand-primary/10 text-brand-primary hover:bg-brand-primary hover:text-white"
                   }`}
                 >
-                  {isPending ? "⚠️ Verify Payment Now &rarr;" : "View Order Details &rarr;"}
+                  {isPending ? "⚠️ Verify Payment Now →" : "View Order Details →"}
                 </button>
               </div>
             </div>
@@ -336,8 +352,9 @@ export function OrdersListClient({
           <button
             disabled={page <= 1}
             onClick={() => {
-              setPage((p) => p - 1);
-              fetchOrders(search, statusFilter, page - 1);
+              const prevPage = page - 1;
+              setPage(prevPage);
+              fetchOrders(submittedSearch, statusFilter, prevPage);
             }}
             className="rounded-lg border border-brand-primary/15 bg-white px-4 py-2 text-xs font-semibold text-brand-text/70 transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-30 min-h-[38px]"
           >
@@ -349,8 +366,9 @@ export function OrdersListClient({
           <button
             disabled={page >= totalPages}
             onClick={() => {
-              setPage((p) => p + 1);
-              fetchOrders(search, statusFilter, page + 1);
+              const nextPage = page + 1;
+              setPage(nextPage);
+              fetchOrders(submittedSearch, statusFilter, nextPage);
             }}
             className="rounded-lg border border-brand-primary/15 bg-white px-4 py-2 text-xs font-semibold text-brand-text/70 transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-30 min-h-[38px]"
           >

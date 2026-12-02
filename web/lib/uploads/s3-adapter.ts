@@ -6,7 +6,14 @@ import {
   HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { ALLOWED_TYPES, MAX_SIZE, DEFAULT_CACHE_CONTROL } from "./constants";
+import {
+  ALLOWED_TYPES,
+  MAX_SIZE,
+  DEFAULT_CACHE_CONTROL,
+  getExtensionForContentType,
+  isAllowedContentType,
+  validateImageMagicBytes,
+} from "./constants";
 import { getPublicUrl, buildS3Key, type PresignedUpload } from "./storage";
 import type { UploadAdapter } from "./index";
 
@@ -25,7 +32,7 @@ function getS3Client(): S3Client {
 }
 
 function validateContentType(contentType: string): void {
-  if (!ALLOWED_TYPES.includes(contentType as (typeof ALLOWED_TYPES)[number])) {
+  if (!isAllowedContentType(contentType)) {
     throw new Error(
       `Invalid file type "${contentType}". Allowed: ${ALLOWED_TYPES.join(", ")}`,
     );
@@ -33,11 +40,21 @@ function validateContentType(contentType: string): void {
 }
 
 function validateSize(file: File): void {
-  if (file.size > MAX_SIZE) {
+  if (file.size <= 0 || file.size > MAX_SIZE) {
     throw new Error(
-      `File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max: 5MB`,
+      `File size invalid (${(file.size / 1024 / 1024).toFixed(1)}MB). Max: 5MB`,
     );
   }
+}
+
+function isPrivateNamespace(namespace: string): boolean {
+  const clean = namespace.replace(/^\/+/, "");
+  return (
+    clean.startsWith("payment-proofs/") ||
+    clean === "payment-proofs" ||
+    clean.startsWith("customize/") ||
+    clean === "customize"
+  );
 }
 
 export class S3Adapter implements UploadAdapter {
@@ -45,29 +62,53 @@ export class S3Adapter implements UploadAdapter {
     return getS3Client();
   }
   private get bucket() {
-    return process.env.S3_BUCKET_NAME ?? "aarovi";
+    const bucket = process.env.S3_BUCKET_NAME;
+    if (!bucket) {
+      throw new Error(
+        "S3_BUCKET_NAME environment variable is required when UPLOAD_ADAPTER=s3",
+      );
+    }
+    return bucket;
   }
 
-  async save(file: File, fileName: string): Promise<string> {
+  async save(
+    file: File,
+    fileName: string,
+    namespace = "products",
+  ): Promise<string> {
     validateContentType(file.type);
     validateSize(file);
 
-    const key = buildS3Key({ namespace: "products", fileName });
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!validateImageMagicBytes(buffer, file.type)) {
+      throw new Error("File contents do not match declared image type");
+    }
+
+    const ext = getExtensionForContentType(file.type);
+    const key = buildS3Key({ namespace, fileName, ext });
+    const isPrivate = isPrivateNamespace(namespace);
+
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
         Key: key,
         Body: buffer,
         ContentType: file.type,
-        CacheControl: DEFAULT_CACHE_CONTROL,
+        CacheControl: isPrivate ? "private, no-store" : DEFAULT_CACHE_CONTROL,
       }),
     );
+
+    if (isPrivate) {
+      return `/api/uploads/file?key=${encodeURIComponent(key)}`;
+    }
     return getPublicUrl(key);
   }
 
   async delete(path: string): Promise<void> {
-    const key = path.startsWith("http") ? this.extractKeyFromUrl(path) : path;
+    const key = path.startsWith("http") || path.startsWith("/api/")
+      ? this.extractKeyFromUrl(path)
+      : path;
+    if (!key) return;
     await this.client.send(
       new DeleteObjectCommand({
         Bucket: this.bucket,
@@ -80,14 +121,26 @@ export class S3Adapter implements UploadAdapter {
     contentType: string,
     namespace: string,
     fileName: string,
+    contentLength?: number,
   ): Promise<PresignedUpload> {
     validateContentType(contentType);
+    if (
+      contentLength !== undefined &&
+      (typeof contentLength !== "number" ||
+        !Number.isFinite(contentLength) ||
+        contentLength <= 0 ||
+        contentLength > MAX_SIZE)
+    ) {
+      throw new Error(`File size must be between 1 byte and ${MAX_SIZE / 1024 / 1024}MB`);
+    }
 
-    const key = buildS3Key({ namespace, fileName });
+    const ext = getExtensionForContentType(contentType);
+    const key = buildS3Key({ namespace, fileName, ext });
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ContentType: contentType,
+      ...(contentLength !== undefined ? { ContentLength: contentLength } : {}),
     });
 
     const ttl = Number(process.env.S3_PRESIGN_TTL_SECONDS) || 180;
@@ -95,7 +148,9 @@ export class S3Adapter implements UploadAdapter {
       expiresIn: ttl,
     });
 
-    const publicUrl = getPublicUrl(key);
+    const publicUrl = isPrivateNamespace(namespace)
+      ? `/api/uploads/file?key=${encodeURIComponent(key)}`
+      : getPublicUrl(key);
     return { key, uploadUrl, publicUrl };
   }
 
@@ -130,7 +185,8 @@ export class S3Adapter implements UploadAdapter {
       contentType: response.ContentType,
       contentLength: response.ContentLength,
       etag: response.ETag,
-      cacheControl: response.CacheControl ?? "public, max-age=31536000, immutable",
+      cacheControl:
+        response.CacheControl ?? "public, max-age=31536000, immutable",
     };
   }
 
@@ -149,10 +205,10 @@ export class S3Adapter implements UploadAdapter {
   private extractKeyFromUrl(url: string): string {
     if (!url) return "";
     try {
-      // Handle full URLs or paths with query params like /api/uploads/file?key=...
-      const u = url.startsWith("http://") || url.startsWith("https://")
-        ? new URL(url)
-        : new URL(url, "http://localhost");
+      const u =
+        url.startsWith("http://") || url.startsWith("https://")
+          ? new URL(url)
+          : new URL(url, "http://localhost");
 
       if (u.searchParams.has("key")) {
         const k = u.searchParams.get("key");

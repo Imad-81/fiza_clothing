@@ -33,25 +33,30 @@ export interface AddressInput {
 export function validateAddress(address: AddressInput): Record<string, string> {
   const errors: Record<string, string> = {};
 
-  if (!address.fullName || address.fullName.trim().length < 2) {
+  if (typeof address.fullName !== "string" || address.fullName.trim().length < 2) {
     errors.fullName = "Full name is required";
   }
-  if (!address.phone || !/^[6-9]\d{9}$/.test(address.phone.trim())) {
+  if (
+    typeof address.phone !== "string" ||
+    !/^[6-9]\d{9}$/.test(address.phone.trim())
+  ) {
     errors.phone = "Enter a valid 10-digit phone number";
   }
-  if (!address.line1 || address.line1.trim().length < 5) {
+  if (typeof address.line1 !== "string" || address.line1.trim().length < 5) {
     errors.line1 = "Address line is required";
   }
-  if (!address.city || address.city.trim().length < 2) {
+  if (typeof address.city !== "string" || address.city.trim().length < 2) {
     errors.city = "City is required";
   }
-  if (!address.state || address.state.trim().length < 2) {
+  if (typeof address.state !== "string" || address.state.trim().length < 2) {
     errors.state = "State is required";
   }
-  if (!address.pincode || !/^\d{6}$/.test(address.pincode.trim())) {
+  if (
+    typeof address.pincode !== "string" ||
+    !/^\d{6}$/.test(address.pincode.trim())
+  ) {
     errors.pincode = "Enter a valid 6-digit pincode";
   }
 
   return errors;
 }
-

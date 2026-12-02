@@ -37,12 +37,15 @@ export function ProductListClient({
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState(initialQuery);
+  const [submittedSearch, setSubmittedSearch] = useState(initialQuery);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const limit = 20;
 
   const fetchProducts = useCallback(
     async (q: string, p: number) => {
       setLoading(true);
+      setErrorMsg("");
       try {
         const params = new URLSearchParams();
         if (q) params.set("q", q);
@@ -55,7 +58,11 @@ export function ProductListClient({
         if (json.success) {
           setProducts(json.data.products);
           setTotal(json.data.pagination.total);
+        } else {
+          setErrorMsg(json?.message || "Failed to load products");
         }
+      } catch {
+        setErrorMsg("Network error while loading products.");
       } finally {
         setLoading(false);
       }
@@ -65,26 +72,34 @@ export function ProductListClient({
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmittedSearch(search);
     setPage(1);
     fetchProducts(search, 1);
   };
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"? This action cannot be undone.`)) return;
+    setErrorMsg("");
 
     try {
       const res = await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
       const json = await res.json().catch(() => null);
 
       if (res.ok) {
-        setProducts((prev) => prev.filter((p) => p.id !== id));
-        setTotal((prev) => prev - 1);
+        const remaining = products.filter((p) => p.id !== id);
+        setProducts(remaining);
+        setTotal((prev) => Math.max(0, prev - 1));
+        if (remaining.length === 0 && page > 1) {
+          const prevPage = page - 1;
+          setPage(prevPage);
+          fetchProducts(submittedSearch, prevPage);
+        }
         router.refresh();
       } else {
-        alert(json?.message || "Failed to delete product. Please try again.");
+        setErrorMsg(json?.message || "Failed to delete product. Please try again.");
       }
     } catch {
-      alert("Network error while deleting product.");
+      setErrorMsg("Network error while deleting product.");
     }
   };
 
@@ -119,6 +134,12 @@ export function ProductListClient({
           {loading ? "…" : "Search"}
         </button>
       </form>
+
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Mobile Card List (< md) */}
       <div className="block md:hidden space-y-3">
@@ -195,7 +216,7 @@ export function ProductListClient({
             {/* Actions Bar */}
             <div className="mt-3 flex items-center justify-between border-t border-brand-primary/10 pt-2.5">
               <Link
-                href={`/shop/${product.slug}`}
+                href={`/product/${product.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-brand-gold hover:underline py-1"
@@ -269,12 +290,12 @@ export function ProductListClient({
                   </span>
                   <div className="flex items-center gap-2 mt-0.5">
                     <Link
-                      href={`/shop/${product.slug}`}
+                      href={`/product/${product.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11px] text-brand-gold hover:underline"
                     >
-                      /shop/{product.slug} ↗
+                      /product/{product.id.slice(-8)} ↗
                     </Link>
                     {product.featured && (
                       <span className="text-[10px] text-brand-gold font-semibold">★ Featured</span>
@@ -334,8 +355,9 @@ export function ProductListClient({
           <button
             disabled={page <= 1}
             onClick={() => {
-              setPage((p) => p - 1);
-              fetchProducts(search, page - 1);
+              const prevPage = page - 1;
+              setPage(prevPage);
+              fetchProducts(submittedSearch, prevPage);
             }}
             className="rounded-lg border border-brand-primary/15 bg-white px-4 py-2 text-xs font-semibold text-brand-text/70 transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-30 min-h-[38px]"
           >
@@ -347,8 +369,9 @@ export function ProductListClient({
           <button
             disabled={page >= totalPages}
             onClick={() => {
-              setPage((p) => p + 1);
-              fetchProducts(search, page + 1);
+              const nextPage = page + 1;
+              setPage(nextPage);
+              fetchProducts(submittedSearch, nextPage);
             }}
             className="rounded-lg border border-brand-primary/15 bg-white px-4 py-2 text-xs font-semibold text-brand-text/70 transition-colors hover:border-brand-primary hover:text-brand-primary disabled:opacity-30 min-h-[38px]"
           >

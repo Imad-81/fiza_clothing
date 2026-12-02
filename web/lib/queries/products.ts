@@ -124,14 +124,14 @@ export async function fetchProducts(
           c.gender.toLowerCase() === "unisex",
       )
       .map((c) => c.name);
-    if (names.length > 0) conditions.push({ category: { in: names } });
+    conditions.push({ category: { in: names } });
   }
 
   if (params.category && params.category.length > 0) {
     const names = categories
       .filter((c) => params.category!.includes(c.slug))
       .map((c) => c.name);
-    if (names.length > 0) conditions.push({ category: { in: names } });
+    conditions.push({ category: { in: names } });
   }
 
   if (params.subCategory && params.subCategory.length > 0) {
@@ -209,6 +209,7 @@ export type ProductDetailSelect = Prisma.ProductGetPayload<{
     subCategory: true;
     sizes: true;
     inStock: true;
+    stock: true;
     createdAt: true;
   };
 }>;
@@ -230,6 +231,7 @@ export async function fetchProductById(
       subCategory: true,
       sizes: true,
       inStock: true,
+      stock: true,
       createdAt: true,
     },
   });

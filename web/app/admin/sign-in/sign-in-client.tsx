@@ -4,11 +4,15 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { sanitizeCallbackUrl } from "@/lib/urls";
 
 function AdminSignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackURL = searchParams.get("callbackURL") || "/admin";
+  const callbackURL = sanitizeCallbackUrl(
+    searchParams.get("callbackURL"),
+    "/admin",
+  );
   const reason = searchParams.get("reason");
 
   const [email, setEmail] = useState("");
@@ -45,6 +49,20 @@ function AdminSignInForm() {
       setError(authError.message ?? authError.statusText ?? "Something went wrong");
       setLoading(false);
       return;
+    }
+
+    try {
+      const meRes = await fetch("/api/admin/me", { cache: "no-store" });
+      const meJson = (await meRes.json().catch(() => null)) as {
+        data?: { admin?: boolean };
+      } | null;
+      if (!meRes.ok || !meJson?.data?.admin) {
+        setError("You do not have permission to access the admin area.");
+        setLoading(false);
+        return;
+      }
+    } catch {
+      /* fall through to server guard */
     }
 
     router.push(callbackURL);

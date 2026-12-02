@@ -8,7 +8,11 @@ export async function proxy(request: NextRequest) {
   const isAdminRoute = pathname.startsWith("/admin");
   const isAdminSignIn = pathname === "/admin/sign-in";
 
-  if (isAdminRoute && !isAdminSignIn && !sessionCookie) {
+  if (isAdminSignIn) {
+    return NextResponse.next();
+  }
+
+  if (isAdminRoute && !sessionCookie) {
     const callbackURL = encodeURIComponent(pathname + search);
     return NextResponse.redirect(
       new URL(`/admin/sign-in?callbackURL=${callbackURL}`, request.url),
@@ -27,11 +31,12 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/account/:path*",
     "/place-order",
+    "/place-order/:path*",
     "/status/:path*",
     "/orders",
     "/profile/:path*",
+    "/wishlist",
     "/admin",
     "/admin/:path*",
   ],

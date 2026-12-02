@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useGSAP } from "@gsap/react";
 import { gsap, canHover, prefersReducedMotion } from "@/lib/animations";
@@ -24,12 +25,14 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const router = useRouter();
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const imgContainerRef = useRef<HTMLDivElement>(null);
   const heartRef = useRef<HTMLButtonElement>(null);
   const [imgError, setImgError] = useState(false);
   const [img2Error, setImg2Error] = useState(false);
-  const hasSecondImage = product.images.length > 1;
+  const primaryImage = product.images[0] || "";
+  const secondImage = product.images[1] || "";
+  const hasSecondImage = Boolean(secondImage);
   const wishlistIds = useWishlistIds();
   const pending = usePendingToggle();
   const wishlisted = wishlistIds.has(product.id);
@@ -63,11 +66,14 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   const handleWishlist = async (e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     if (pending === product.id) return;
     const result = await toggleWishlist(product.id);
     if (result === "unauthorized") {
-      router.push(`/sign-in?callbackURL=${encodeURIComponent(window.location.pathname)}`);
+      router.push(
+        `/sign-in?callbackURL=${encodeURIComponent(window.location.pathname)}`,
+      );
       return;
     }
     if (heartRef.current) {
@@ -75,14 +81,15 @@ export default function ProductCard({ product }: ProductCardProps) {
       gsap.fromTo(
         heartRef.current,
         { scale: 1 },
-        { scale: 1.35, duration: 0.15, ease: "back.out(3)", yoyo: true,
-          repeat: 1 },
+        {
+          scale: 1.35,
+          duration: 0.15,
+          ease: "back.out(3)",
+          yoyo: true,
+          repeat: 1,
+        },
       );
     }
-  };
-
-  const handleClick = () => {
-    router.push(`/product/${product.id}`);
   };
 
   /* ── Tilt (desktop only) ── */
@@ -114,69 +121,72 @@ export default function ProductCard({ product }: ProductCardProps) {
     [],
   );
 
+  const productHref = `/product/${product.id}`;
+
   return (
-    <div
+    <article
       ref={cardRef}
-      role="button"
-      tabIndex={0}
-      onClick={handleClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleClick();
-        }
-      }}
-      className="group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+      className="group relative"
       data-cursor-expand="true"
       data-cursor-label="View"
     >
       {/* Image container */}
-      <div ref={imgContainerRef} className="relative aspect-[4/5] overflow-hidden bg-brand-parchment">
-        {imgError ? (
-          <div className="flex h-full w-full items-center justify-center bg-brand-parchment">
-            <span className="font-display text-4xl font-bold text-brand-primary/20">
-              {product.name.charAt(0)}
-            </span>
-          </div>
-        ) : (
-          <>
-            <Image
-              src={product.images[0] ?? ""}
-              alt={product.name}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
-              onError={() => setImgError(true)}
-            />
-            {hasSecondImage && !img2Error && (
+      <div
+        ref={imgContainerRef}
+        className="relative aspect-[4/5] overflow-hidden bg-brand-parchment"
+      >
+        <Link
+          href={productHref}
+          className="block h-full w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+          aria-label={`View ${product.name}`}
+        >
+          {!primaryImage || imgError ? (
+            <div className="flex h-full w-full items-center justify-center bg-brand-parchment">
+              <span className="font-display text-4xl font-bold text-brand-primary/20">
+                {product.name.charAt(0)}
+              </span>
+            </div>
+          ) : (
+            <>
               <Image
-                src={product.images[1] ?? ""}
+                src={primaryImage}
                 alt={product.name}
                 fill
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
-                onError={() => setImg2Error(true)}
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                onError={() => setImgError(true)}
               />
-            )}
-          </>
-        )}
+              {hasSecondImage && !img2Error && (
+                <Image
+                  src={secondImage}
+                  alt={product.name}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
+                  onError={() => setImg2Error(true)}
+                />
+              )}
+            </>
+          )}
 
-        {/* Hairline frame */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-2.5 border border-brand-gold-light/0 transition-all duration-500 group-hover:border-brand-gold-light/60"
-        />
+          {/* Hairline frame */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-2.5 border border-brand-gold-light/0 transition-all duration-500 group-hover:border-brand-gold-light/60"
+          />
 
-        {/* View piece pill */}
-        <span className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 translate-y-2 rounded-full bg-brand-ivory/90 px-5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-brand-espresso opacity-0 shadow-md backdrop-blur-sm transition-all duration-400 group-hover:translate-y-0 group-hover:opacity-100">
-          View piece&nbsp;→
-        </span>
+          {/* View piece pill */}
+          <span className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-ivory/90 px-5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-brand-espresso opacity-0 shadow-md backdrop-blur-sm transition-all duration-400 group-hover:opacity-100">
+            View piece&nbsp;→
+          </span>
+        </Link>
 
-        {/* Wishlist toggle */}
+        {/* Wishlist toggle (sibling to Link, not nested) */}
         <button
+          type="button"
           ref={heartRef}
           onClick={handleWishlist}
-          className="absolute right-2 top-2 z-10 flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-brand-ivory/85 shadow-sm backdrop-blur-sm transition-colors hover:bg-brand-ivory"
+          className="absolute right-2 top-2 z-20 flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-brand-ivory/85 shadow-sm backdrop-blur-sm transition-colors hover:bg-brand-ivory"
           aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
         >
           <svg
@@ -199,14 +209,14 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* Out of stock badge */}
         {!product.inStock && (
-          <div className="absolute bottom-2 left-2 rounded-full bg-brand-text/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-medium text-white">
+          <div className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-brand-text/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-medium text-white">
             Out of Stock
           </div>
         )}
       </div>
 
       {/* Info */}
-      <div className="mt-2.5 sm:mt-4 space-y-1 sm:space-y-1.5">
+      <Link href={productHref} className="mt-2.5 sm:mt-4 block space-y-1 sm:space-y-1.5">
         <h3 className="line-clamp-2 font-serif text-sm sm:text-lg leading-snug text-brand-text transition-colors duration-300 group-hover:text-brand-primary">
           {product.name}
         </h3>
@@ -238,8 +248,8 @@ export default function ProductCard({ product }: ProductCardProps) {
           aria-hidden="true"
           className="block h-px w-0 bg-brand-gold transition-all duration-500 group-hover:w-full"
         />
-      </div>
-    </div>
+      </Link>
+    </article>
   );
 }
 

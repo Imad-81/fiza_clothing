@@ -112,7 +112,9 @@ const handlePatch = async (req: NextRequest, ctx: DetailParams) => {
   if (
     body.quotedPrice !== undefined &&
     body.quotedPrice !== null &&
-    (typeof body.quotedPrice !== "number" || body.quotedPrice < 0)
+    (typeof body.quotedPrice !== "number" ||
+      !Number.isFinite(body.quotedPrice) ||
+      body.quotedPrice < 0)
   ) {
     errors.quotedPrice = ["quotedPrice must be a non-negative number"];
   }
@@ -150,10 +152,7 @@ const handlePatch = async (req: NextRequest, ctx: DetailParams) => {
           getOptionLabel("garment", existing.garment) ?? existing.garment,
           body.status!,
         );
-        if (
-          !result.ok &&
-          result.error !== "RESEND_API_KEY not set — email skipped"
-        ) {
+        if (!result.ok) {
           console.error("[email] customization-status-update failed", {
             requestId: existing.id,
             status: body.status,

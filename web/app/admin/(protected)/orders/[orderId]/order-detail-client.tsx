@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -109,6 +109,15 @@ export function OrderDetailClient({ initialData }: OrderDetailClientProps) {
   const [copiedTxId, setCopiedTxId] = useState(false);
   const [showScreenshotModal, setShowScreenshotModal] = useState(false);
 
+  useEffect(() => {
+    if (!showScreenshotModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowScreenshotModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showScreenshotModal]);
+
   const address = parseAddress(initialData.address);
 
   const updateStatusTo = async (newStatus: string) => {
@@ -145,11 +154,15 @@ export function OrderDetailClient({ initialData }: OrderDetailClientProps) {
     await updateStatusTo(status);
   };
 
-  const handleCopyTxId = () => {
+  const handleCopyTxId = async () => {
     if (!initialData.paymentId) return;
-    navigator.clipboard.writeText(initialData.paymentId);
-    setCopiedTxId(true);
-    setTimeout(() => setCopiedTxId(false), 2000);
+    try {
+      await navigator.clipboard.writeText(initialData.paymentId);
+      setCopiedTxId(true);
+      setTimeout(() => setCopiedTxId(false), 2000);
+    } catch {
+      /* clipboard permission denied */
+    }
   };
 
   const isPending = initialData.status === "pending";
@@ -274,9 +287,14 @@ export function OrderDetailClient({ initialData }: OrderDetailClientProps) {
             </span>
             {initialData.paymentProof ? (
               <div className="space-y-2">
-                <div
+                <button
+                  type="button"
                   onClick={() => setShowScreenshotModal(true)}
-                  className="group relative cursor-pointer overflow-hidden rounded-xl border-2 border-brand-gold/30 bg-brand-bg p-2 transition-all hover:border-brand-gold hover:shadow-md"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setShowScreenshotModal(false);
+                  }}
+                  aria-label="Zoom payment screenshot"
+                  className="group relative block w-full cursor-pointer overflow-hidden rounded-xl border-2 border-brand-gold/30 bg-brand-bg p-2 transition-all hover:border-brand-gold hover:shadow-md"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -289,7 +307,7 @@ export function OrderDetailClient({ initialData }: OrderDetailClientProps) {
                       🔍 Click to Zoom
                     </span>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex justify-between text-xs">
                   <a
@@ -585,7 +603,7 @@ export function OrderDetailClient({ initialData }: OrderDetailClientProps) {
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs">
                     <Link
-                      href={`/shop/${item.product.slug}`}
+                      href={`/product/${item.product.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-brand-gold hover:underline font-medium"

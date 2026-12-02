@@ -93,14 +93,16 @@ const createCategory = async (req: Request) => {
   try {
     revalidatePath("/");
     revalidatePath("/shop");
+    revalidatePath("/shop/collection");
     revalidatePath(`/shop/${slug}`);
     revalidatePath("/admin/categories");
     revalidatePath("/admin/products");
+    revalidatePath("/sitemap.xml");
   } catch {
     // Non-fatal
   }
 
-  return successResponse(category, 201);
+  return successResponse({ ...category, productCount: 0 }, 201);
 };
 
 export const GET = requireAdmin(withErrorHandler(listCategories));

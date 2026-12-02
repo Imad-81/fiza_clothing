@@ -10,9 +10,13 @@ import {
   errorResponse,
 } from "@/lib/api-response";
 
+interface OrderRouteContext {
+  params: Promise<{ orderId: string }>;
+}
+
 export const GET = requireAuth(
   withErrorHandler(
-    async (_req: NextRequest, ctx: RouteContext<"/api/orders/[orderId]">) => {
+    async (_req: NextRequest, ctx: OrderRouteContext) => {
       const session = (await getSession())!;
 
       const { orderId } = await ctx.params;

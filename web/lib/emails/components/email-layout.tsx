@@ -96,8 +96,9 @@ export function EmailLayout({ preview, children }: EmailLayoutProps) {
                 color: `${BRAND_TEXT}80`,
               }}
             >
-              Style By Fiza · Online Ready to Wear. You received this email because
-              you placed an order with us. If you didn’t, please contact us at{" "}
+              Style By Fiza · Online Ready to Wear. You received this transactional
+              email regarding your Style By Fiza account or request. For any questions,
+              contact us at{" "}
               <Link
                 href="mailto:styleby.fiza@gmail.com"
                 style={{ color: BRAND_GOLD, textDecoration: "none" }}

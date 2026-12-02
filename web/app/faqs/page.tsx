@@ -12,12 +12,12 @@ const orders: AccordionItem[] = [
   {
     title: "How do I place an order?",
     content:
-      "Browse our collection, select your preferred items and sizes, then click 'Add to Cart'. When you're ready, proceed to the cart page and click 'Checkout'. Fill in your shipping details, choose a payment method, and confirm your order. You'll receive an email confirmation once your order is placed.",
+      "Browse our collection, select your preferred items and sizes, then click 'Add to Cart'. When you're ready, proceed to the cart page and click 'Place Order'. Fill in your shipping details, scan the UPI QR code or pay via your UPI app, and attach your Transaction ID / UTR or payment screenshot.",
   },
   {
     title: "What payment methods do you accept?",
     content:
-      "We accept major credit and debit cards (Visa, Mastercard, American Express), UPI, net banking, and digital wallets. All transactions are processed securely through our payment gateway.",
+      "We accept UPI payments via Google Pay, PhonePe, Paytm, Cred, BHIM, and any UPI-enabled banking app by scanning our checkout QR code or paying directly to our verified UPI ID.",
   },
 ];
 
@@ -25,12 +25,12 @@ const shipping: AccordionItem[] = [
   {
     title: "How long does shipping take?",
     content:
-      "Orders are delivered within 5–7 business days across India. Metro cities typically receive orders within 3–5 business days.",
+      "Orders are delivered within 5–7 business days across India once payment is verified. Metro cities typically receive orders within 3–5 business days.",
   },
   {
     title: "How do I track my order?",
     content:
-      "Once your order is dispatched, you'll receive a tracking link via email and SMS. You can also track your order by logging into your account and visiting the 'My Orders' section.",
+      "You can track your order anytime by signing in to your account and visiting the 'My Orders' section.",
   },
 ];
 
@@ -38,16 +38,11 @@ const returns: AccordionItem[] = [
   {
     title: "What is your return policy?",
     content:
-      "We offer a 15-day return window from the date of delivery. Items must be unworn, unwashed, and with all tags attached. To initiate a return, log into your account and submit a return request. Refunds are processed within 5–7 business days after we receive the returned item.",
+      "We offer a 7-day return window from the date of delivery. Items must be unworn, unwashed, and with all tags attached. To initiate a return, email us at styleby.fiza@gmail.com with your order ID. Refunds are processed within 5–7 business days after we inspect the returned item.",
   },
 ];
 
 const products: AccordionItem[] = [
-  {
-    title: "Can I customize my outfit?",
-    content:
-      "Yes, we offer custom stitching for select outfits. You can specify your measurements during checkout or contact our support team after placing the order. Custom orders typically take 7–10 additional business days.",
-  },
   {
     title: "How do I find my size?",
     content:

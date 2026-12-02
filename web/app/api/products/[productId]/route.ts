@@ -1,11 +1,14 @@
+import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/api-errors";
 import { successResponse, notFoundResponse } from "@/lib/api-response";
 
-export const GET = async (req: Request) => {
+export const GET = async (
+  _req: NextRequest,
+  ctx: { params: Promise<{ productId: string }> },
+) => {
   try {
-    const url = new URL(req.url);
-    const productId = url.pathname.split("/").filter(Boolean).pop() ?? "";
+    const { productId } = await ctx.params;
 
     const product = await prisma.product.findFirst({
       where: { id: productId, deletedAt: null },
@@ -21,6 +24,7 @@ export const GET = async (req: Request) => {
         subCategory: true,
         sizes: true,
         inStock: true,
+        stock: true,
         createdAt: true,
       },
     });

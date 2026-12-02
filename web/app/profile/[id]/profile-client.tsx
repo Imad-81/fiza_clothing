@@ -34,13 +34,13 @@ type EditField = "name" | "email" | "phone";
 export default function ProfilePage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const loggedIn = !!session;
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const [editing, setEditing] = useState<EditField | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
@@ -87,9 +87,9 @@ export default function ProfilePage() {
     return () => { cancelled = true; };
   }, [loggedIn, params.id, session?.user?.id, router]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3000);
+  const showToast = (msg: string, isError = false) => {
+    setToast({ text: msg, isError });
+    setTimeout(() => setToast(null), 3000);
   };
 
   const startEdit = (field: EditField) => {
@@ -115,7 +115,7 @@ export default function ProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editValues),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
         setSaveError(json?.message ?? "Failed to save");
         setSaving(false);
@@ -232,7 +232,10 @@ export default function ProfilePage() {
     if (!confirm("Delete this address?")) return;
     try {
       const res = await fetch(`/api/addresses/${addressId}`, { method: "DELETE" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        showToast("Could not delete address. Please try again.", true);
+        return;
+      }
       const profileRes = await fetch("/api/user/profile");
       if (profileRes.ok) {
         const pj = await profileRes.json();
@@ -240,7 +243,7 @@ export default function ProfilePage() {
       }
       showToast("Address deleted.");
     } catch {
-      // ignore
+      showToast("Could not delete address. Please try again.", true);
     }
   };
 
@@ -251,7 +254,10 @@ export default function ProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isDefault: true }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        showToast("Could not update default address.", true);
+        return;
+      }
       const profileRes = await fetch("/api/user/profile");
       if (profileRes.ok) {
         const pj = await profileRes.json();
@@ -259,24 +265,24 @@ export default function ProfilePage() {
       }
       showToast("Default address updated.");
     } catch {
-      // ignore
+      showToast("Could not update default address.", true);
     }
   };
+
+  if (sessionPending || (loggedIn && loading)) {
+    return <ProfileSkeleton />;
+  }
 
   if (!loggedIn) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-20 text-center">
         <h1 className="text-3xl font-semibold text-brand-primary">My Profile</h1>
         <p className="mt-3 text-brand-text/60">Sign in to view your profile.</p>
-        <Link href="/sign-in" className="mt-8 rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90">
+        <Link href={`/sign-in?callbackURL=${encodeURIComponent(`/profile/${params.id}`)}`} className="mt-8 rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90">
           Sign In
         </Link>
       </div>
     );
-  }
-
-  if (loading) {
-    return <ProfileSkeleton />;
   }
 
   if (error || !profile) {
@@ -299,8 +305,13 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       {toast && (
-        <div className="fixed right-4 top-24 z-50 animate-fade-in rounded-lg bg-green-700 px-4 py-3 text-sm text-white shadow-lg">
-          {toast}
+        <div
+          role="status"
+          className={`fixed right-4 top-24 z-50 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${
+            toast.isError ? "bg-red-600" : "bg-green-700"
+          }`}
+        >
+          {toast.text}
         </div>
       )}
 
@@ -376,7 +387,7 @@ export default function ProfilePage() {
         ) : (
           <ul className="mt-6 divide-y divide-brand-primary/10">
             {profile.addresses.map((addr) => (
-              <li key={addr.id} className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0">
+              <li key={addr.id} className="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0 sm:flex-nowrap sm:gap-4">
                 <div className="flex-1">
                   <p className="text-sm font-medium text-brand-text">
                     {addr.fullName}
@@ -470,26 +481,32 @@ function EditableField({
 }) {
   if (editing) {
     return (
-      <div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave();
+        }}
+      >
         <label className="mb-1 block text-sm font-medium text-brand-text">{label}</label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
             value={editValue}
             onChange={(e) => onChange(e.target.value)}
-            className={`w-full max-w-sm rounded-lg border bg-brand-bg px-4 py-2.5 text-sm text-brand-text outline-none transition-colors focus:border-brand-gold ${
+            className={`min-w-0 flex-1 max-w-sm rounded-lg border bg-brand-bg px-4 py-2.5 text-sm text-brand-text outline-none transition-colors focus:border-brand-gold ${
               error ? "border-red-300" : "border-brand-primary/15"
             }`}
             autoFocus
           />
           <button
-            onClick={onSave}
+            type="submit"
             disabled={saving}
             className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90 disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save"}
           </button>
           <button
+            type="button"
             onClick={onCancel}
             disabled={saving}
             className="rounded-lg border border-brand-primary/15 px-4 py-2.5 text-sm text-brand-text transition-colors hover:bg-brand-bg"
@@ -498,7 +515,7 @@ function EditableField({
           </button>
         </div>
         {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
-      </div>
+      </form>
     );
   }
 

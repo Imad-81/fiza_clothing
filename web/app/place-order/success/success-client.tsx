@@ -6,13 +6,18 @@ import { useSearchParams } from "next/navigation";
 
 function SuccessContent() {
   const searchParams = useSearchParams();
-  const orderId = searchParams.get("orderId") ?? "";
+  const orderId = searchParams.get("orderId")?.trim() ?? "";
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(orderId);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!orderId) return;
+    try {
+      await navigator.clipboard.writeText(orderId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard permission denied */
+    }
   };
 
   return (
@@ -40,25 +45,28 @@ function SuccessContent() {
           Thank you for your purchase. Your order has been placed successfully.
         </p>
 
-        <div className="mt-8 flex items-center gap-2 rounded-lg border border-brand-primary/10 bg-brand-bg px-5 py-3">
-          <span className="text-sm text-brand-text/60">Order ID:</span>
-          <code className="max-w-[200px] truncate text-sm font-mono text-brand-primary">
-            {orderId}
-          </code>
-          <button
-            onClick={handleCopy}
-            className="ml-1 flex-shrink-0 text-xs font-medium text-brand-gold transition-colors hover:text-brand-primary"
-          >
-            {copied ? "Copied!" : "Copy"}
-          </button>
-        </div>
+        {orderId && (
+          <div className="mt-8 flex items-center gap-2 rounded-lg border border-brand-primary/10 bg-brand-bg px-5 py-3">
+            <span className="text-sm text-brand-text/60">Order ID:</span>
+            <code className="max-w-[200px] truncate text-sm font-mono text-brand-primary">
+              {orderId}
+            </code>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="ml-1 flex-shrink-0 text-xs font-medium text-brand-gold transition-colors hover:text-brand-primary"
+            >
+              {copied ? "Copied!" : "Copy"}
+            </button>
+          </div>
+        )}
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
           <Link
-            href={`/status/${orderId}`}
+            href={orderId ? `/status/${encodeURIComponent(orderId)}` : "/orders"}
             className="rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90"
           >
-            Track Order
+            {orderId ? "Track Order" : "View Orders"}
           </Link>
           <Link
             href="/shop/collection"

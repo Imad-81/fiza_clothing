@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const SHOW_CUSTOMIZE = false;
+
 export default async function AdminDashboardPage() {
   const [
     totalProducts,
@@ -33,7 +35,9 @@ export default async function AdminDashboardPage() {
     { label: "Total Orders", value: totalOrders, href: "/admin/orders" },
     { label: "Open Orders", value: openOrders, href: "/admin/orders" },
     { label: "Categories", value: categories, href: "/admin/categories" },
-    { label: "Bespoke Briefs", value: totalBriefs, href: "/admin/customize" },
+    ...(SHOW_CUSTOMIZE
+      ? [{ label: "Bespoke Briefs", value: totalBriefs, href: "/admin/customize" }]
+      : []),
   ];
 
   return (
@@ -80,7 +84,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${SHOW_CUSTOMIZE ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
         {stats.map((stat) => (
           <Link
             key={stat.label}
@@ -144,6 +148,7 @@ export default async function AdminDashboardPage() {
           </p>
         </Link>
 
+        {SHOW_CUSTOMIZE && (
         <Link
           href="/admin/customize"
           className="group rounded-xl border border-brand-primary/15 bg-brand-bg p-5 transition-all hover:border-brand-gold hover:shadow-sm"
@@ -158,6 +163,7 @@ export default async function AdminDashboardPage() {
             {totalBriefs} custom bridal and couture briefs submitted
           </p>
         </Link>
+        )}
 
         <Link
           href="/admin/settings"

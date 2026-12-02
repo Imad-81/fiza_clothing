@@ -95,14 +95,24 @@ function OrderStatusView({ order }: { order: OrderWithItems }) {
   );
   const showEta = !isTerminalStatus(order.status);
 
+  const isCancelled = order.status === "cancelled";
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-      <Link
-        href="/"
-        className="mb-6 inline-flex items-center gap-1 text-sm text-brand-text/60 transition-colors hover:text-brand-primary"
-      >
-        <span aria-hidden>&larr;</span> Continue shopping
-      </Link>
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <Link
+          href="/orders"
+          className="inline-flex items-center gap-1 text-sm text-brand-text/60 transition-colors hover:text-brand-primary"
+        >
+          <span aria-hidden>&larr;</span> Back to orders
+        </Link>
+        <Link
+          href="/shop/collection"
+          className="inline-flex items-center gap-1 text-sm text-brand-text/60 transition-colors hover:text-brand-primary"
+        >
+          Continue shopping
+        </Link>
+      </div>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -113,10 +123,29 @@ function OrderStatusView({ order }: { order: OrderWithItems }) {
             Order&nbsp;#{order.id}
           </p>
         </div>
-        <span className="inline-block rounded-full bg-brand-gold/10 px-4 py-1.5 text-sm font-medium capitalize text-brand-gold">
+        <span
+          className={`inline-block rounded-full px-4 py-1.5 text-sm font-medium capitalize ${
+            isCancelled
+              ? "bg-red-50 text-red-700"
+              : "bg-brand-gold/10 text-brand-gold"
+          }`}
+        >
           {statusLabel(order.status)}
         </span>
       </div>
+
+      {isCancelled && (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+          <p className="font-semibold">This order has been cancelled.</p>
+          <p className="mt-1 text-xs text-red-600/80">
+            If you have any questions or completed a payment for this order, please{" "}
+            <Link href="/contact" className="underline">
+              contact our support team
+            </Link>
+            .
+          </p>
+        </div>
+      )}
 
       {showEta && (
         <p className="mt-4 rounded-lg border border-brand-primary/10 bg-brand-bg px-4 py-3 text-sm text-brand-text/70">
@@ -127,7 +156,8 @@ function OrderStatusView({ order }: { order: OrderWithItems }) {
         </p>
       )}
 
-      <section className="mt-8">
+      {!isCancelled && (
+        <section className="mt-8">
         <h2 className="sr-only">Order status timeline</h2>
         <ol className="relative">
           {timeline.map((step, index) => {
@@ -189,6 +219,7 @@ function OrderStatusView({ order }: { order: OrderWithItems }) {
           })}
         </ol>
       </section>
+      )}
 
       <section className="mt-10 grid gap-8 border-t border-brand-primary/10 pt-8 md:grid-cols-2">
         <div>

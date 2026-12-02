@@ -45,7 +45,7 @@ const sections = [
   {
     title: "Payment Information",
     content:
-      "We do not store your full payment card details on our servers. All payment transactions are processed securely through our third-party payment gateway partners (Razorpay). Your payment information is encrypted and handled in compliance with PCI DSS standards.",
+      "We do not store your banking or card credentials on our servers. UPI payments are made directly through your chosen UPI app, and we only record the Transaction ID (UTR) or payment confirmation screenshot you submit for order verification.",
   },
   {
     title: "Third-Party Sharing",

@@ -1,45 +1,66 @@
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/api-require-admin";
 import { withErrorHandler } from "@/lib/with-error-handler";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { getUploadAdapter } from "@/lib/uploads";
 import { setSetting } from "@/lib/settings";
-import { ALLOWED_TYPES, MAX_SIZE } from "@/lib/uploads/constants";
+import {
+  ALLOWED_TYPES,
+  MAX_SIZE,
+  getExtensionForContentType,
+  isAllowedContentType,
+  validateImageMagicBytes,
+} from "@/lib/uploads/constants";
 
 const handleQrUpload = async (req: Request) => {
   const contentType = req.headers.get("content-type") || "";
 
-  // Presigned URL request
   if (contentType.includes("application/json")) {
     const body = (await req.json()) as {
       contentType?: string;
-      fileName?: string;
+      fileSize?: number;
     };
 
-    if (!body.contentType) {
+    if (!body.contentType || typeof body.contentType !== "string") {
       return errorResponse("contentType is required", 400);
     }
 
-    if (!ALLOWED_TYPES.includes(body.contentType as (typeof ALLOWED_TYPES)[number])) {
+    if (!isAllowedContentType(body.contentType)) {
       return errorResponse(
         `Invalid file type "${body.contentType}". Allowed: ${ALLOWED_TYPES.join(", ")}`,
         400,
       );
     }
 
-    const adapter = getUploadAdapter();
-    if (adapter.getPresignedPutUrl) {
-      const ext = body.contentType.split("/")[1] ?? "jpg";
-      const fileName = `payment-qr-${Date.now()}.${ext}`;
-      const presigned = await adapter.getPresignedPutUrl(
-        body.contentType,
-        "settings",
-        fileName,
-      );
-      return successResponse(presigned);
+    if (
+      body.fileSize !== undefined &&
+      (typeof body.fileSize !== "number" ||
+        !Number.isFinite(body.fileSize) ||
+        body.fileSize <= 0 ||
+        body.fileSize > MAX_SIZE)
+    ) {
+      return errorResponse("File size must be between 1 byte and 5MB", 400);
     }
+
+    const adapter = getUploadAdapter();
+    if (!adapter.getPresignedPutUrl) {
+      return errorResponse(
+        "Presigned uploads are unavailable in local mode; use multipart/form-data.",
+        400,
+      );
+    }
+
+    const ext = getExtensionForContentType(body.contentType);
+    const fileName = `payment-qr-${Date.now()}.${ext}`;
+    const presigned = await adapter.getPresignedPutUrl(
+      body.contentType,
+      "settings",
+      fileName,
+      body.fileSize,
+    );
+    return successResponse(presigned);
   }
 
-  // Direct FormData upload
   if (contentType.includes("multipart/form-data")) {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -48,24 +69,35 @@ const handleQrUpload = async (req: Request) => {
       return errorResponse("No file provided", 400);
     }
 
-    if (!ALLOWED_TYPES.includes(file.type as (typeof ALLOWED_TYPES)[number])) {
+    if (!isAllowedContentType(file.type)) {
       return errorResponse(
         `Invalid file type "${file.type}". Allowed: ${ALLOWED_TYPES.join(", ")}`,
         400,
       );
     }
 
-    if (file.size > MAX_SIZE) {
+    if (file.size <= 0 || file.size > MAX_SIZE) {
       return errorResponse("File size exceeds 5MB limit", 400);
     }
 
-    const adapter = getUploadAdapter();
-    const ext = file.type.split("/")[1] ?? "jpg";
-    const fileName = `payment-qr-${Date.now()}.${ext}`;
-    const publicUrl = await adapter.save(file, fileName);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!validateImageMagicBytes(bytes, file.type)) {
+      return errorResponse("Invalid image file contents", 400);
+    }
 
-    // Update the setting in the database
+    const adapter = getUploadAdapter();
+    const ext = getExtensionForContentType(file.type);
+    const fileName = `payment-qr-${Date.now()}.${ext}`;
+    const publicUrl = await adapter.save(file, fileName, "settings");
+
     await setSetting("payment_qr_url", publicUrl);
+
+    try {
+      revalidatePath("/place-order");
+      revalidatePath("/admin/settings");
+    } catch {
+      /* non-fatal */
+    }
 
     return successResponse({ publicUrl });
   }

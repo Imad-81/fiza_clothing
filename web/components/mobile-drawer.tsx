@@ -7,6 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useFocusTrap } from "@/lib/hooks/use-focus-trap";
 import { useIsMounted } from "@/lib/hooks/use-is-mounted";
+import { resetWishlist } from "@/lib/stores/wishlist";
+import { resetCart } from "@/lib/stores/cart";
 
 const defaultWomenSubcategories = [
   { label: "Kurtis", href: "/shop/kurtis" },
@@ -25,6 +27,7 @@ interface MobileDrawerProps {
   onClose: () => void;
   womenSubcategories?: { label: string; href: string }[];
   menSubcategories?: { label: string; href: string }[];
+  isAdmin?: boolean;
 }
 
 export default function MobileDrawer({
@@ -32,6 +35,7 @@ export default function MobileDrawer({
   onClose,
   womenSubcategories = defaultWomenSubcategories,
   menSubcategories = defaultMenSubcategories,
+  isAdmin = false,
 }: MobileDrawerProps) {
   const mounted = useIsMounted();
   const drawerRef = useFocusTrap(open);
@@ -43,6 +47,8 @@ export default function MobileDrawer({
   const isLoggedIn = !!session;
 
   const handleSignOut = useCallback(() => {
+    resetWishlist();
+    resetCart();
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
@@ -174,6 +180,8 @@ export default function MobileDrawer({
             {/* Women accordion */}
             <li>
               <button
+                id="mobile-women-btn"
+                type="button"
                 onClick={() => toggleExpanded("women")}
                 aria-expanded={expanded.has("women")}
                 aria-controls="mobile-women-panel"
@@ -200,6 +208,7 @@ export default function MobileDrawer({
                 id="mobile-women-panel"
                 role="region"
                 aria-labelledby="mobile-women-btn"
+                hidden={!expanded.has("women")}
                 className={`overflow-hidden transition-all duration-300 ${
                   expanded.has("women")
                     ? "max-h-[500px] opacity-100"
@@ -224,6 +233,8 @@ export default function MobileDrawer({
             {/* Men accordion */}
             <li>
               <button
+                id="mobile-men-btn"
+                type="button"
                 onClick={() => toggleExpanded("men")}
                 aria-expanded={expanded.has("men")}
                 aria-controls="mobile-men-panel"
@@ -250,6 +261,7 @@ export default function MobileDrawer({
                 id="mobile-men-panel"
                 role="region"
                 aria-labelledby="mobile-men-btn"
+                hidden={!expanded.has("men")}
                 className={`overflow-hidden transition-all duration-300 ${
                   expanded.has("men")
                     ? "max-h-[500px] opacity-100"
@@ -322,6 +334,17 @@ export default function MobileDrawer({
                     My Orders
                   </Link>
                 </li>
+                {isAdmin && (
+                  <li>
+                    <Link
+                      href="/admin"
+                      onClick={handleLinkClick}
+                      className="block rounded-md px-3 py-2.5 text-sm font-medium text-brand-gold transition-colors hover:bg-brand-primary/5"
+                    >
+                      Admin Panel
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <button
                     onClick={handleSignOut}

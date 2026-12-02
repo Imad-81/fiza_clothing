@@ -6,12 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 function FailureContent() {
   const searchParams = useSearchParams();
-  const orderId = searchParams.get("orderId");
   const reason = searchParams.get("reason") ?? "";
-
-  const retryHref = orderId
-    ? `/place-order?retry=${encodeURIComponent(orderId)}`
-    : "/place-order";
 
   return (
     <div className="mx-auto max-w-xl px-4 py-20 sm:px-6 lg:px-8">
@@ -37,21 +32,21 @@ function FailureContent() {
         <p className="mt-2 text-brand-text/60">
           {reason
             ? `Reason: ${reason}`
-            : "Your payment could not be processed. Please try again or choose a different payment method."}
+            : "Your payment could not be processed. Please try again or review your orders."}
         </p>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row">
           <Link
-            href={retryHref}
+            href="/place-order"
             className="rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90"
           >
             Try Again
           </Link>
           <Link
-            href="/sign-in"
+            href="/orders"
             className="rounded-lg border border-brand-primary/15 px-6 py-3 text-sm font-semibold text-brand-text transition-colors hover:bg-brand-bg"
           >
-            Sign In
+            My Orders
           </Link>
         </div>
       </div>

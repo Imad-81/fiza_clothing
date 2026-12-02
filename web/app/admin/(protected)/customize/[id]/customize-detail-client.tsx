@@ -62,11 +62,13 @@ export function CustomizeDetailClient({
   const [adminNotes, setAdminNotes] = useState(initialData.adminNotes ?? "");
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [savedMsg, setSavedMsg] = useState("");
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setServerError("");
+    setSavedMsg("");
 
     const body: Record<string, unknown> = {};
     if (status !== initialData.status) body.status = status;
@@ -95,6 +97,7 @@ export function CustomizeDetailClient({
         return;
       }
 
+      setSavedMsg("Changes saved!");
       router.refresh();
     } catch {
       setServerError("Network error. Please try again.");
@@ -281,6 +284,9 @@ export function CustomizeDetailClient({
 
           {serverError && (
             <p className="text-sm text-red-600">{serverError}</p>
+          )}
+          {savedMsg && (
+            <p className="text-sm font-medium text-green-700">{savedMsg}</p>
           )}
 
           <div className="pt-2">

@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { clearLocalCart, localCartItems } from "@/lib/stores/local-cart";
+import { fetchCart, resetCart } from "@/lib/stores/cart";
+import { sanitizeCallbackUrl } from "@/lib/urls";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackURL = searchParams.get("callbackURL") || "/";
+  const callbackURL = sanitizeCallbackUrl(searchParams.get("callbackURL"), "/");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,6 +58,8 @@ function SignInForm() {
           body: JSON.stringify({ items: localItems }),
         });
         clearLocalCart();
+        resetCart();
+        await fetchCart();
       } catch {
         /* merge is best-effort */
       }
@@ -123,7 +127,11 @@ function SignInForm() {
       <p className="mt-6 text-center text-sm text-brand-text/60">
         Don&apos;t have an account?{" "}
         <Link
-          href="/sign-up"
+          href={
+            callbackURL !== "/"
+              ? `/sign-up?callbackURL=${encodeURIComponent(callbackURL)}`
+              : "/sign-up"
+          }
           className="font-medium text-brand-gold transition-colors hover:text-brand-primary"
         >
           Sign Up

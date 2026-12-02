@@ -106,37 +106,41 @@ const updateCategory = async (req: Request, context?: RouteContext) => {
 
   const nameChanged = name !== existing.name;
 
-  // Execute updates
-  const updatedCategory = await prisma.category.update({
-    where: { id },
-    data: {
-      name,
-      slug,
-      gender,
-      description,
-      image,
-    },
-  });
+  const updatedCategory = await prisma.$transaction(async (tx) => {
+    const updated = await tx.category.update({
+      where: { id },
+      data: {
+        name,
+        slug,
+        gender,
+        description,
+        image,
+      },
+    });
 
-  // If category name was renamed, update existing products assigned to this category
-  if (nameChanged) {
-    await prisma.product.updateMany({
-      where: { category: existing.name },
-      data: { category: name },
-    });
-    await prisma.product.updateMany({
-      where: { subCategory: existing.name },
-      data: { subCategory: name },
-    });
-  }
+    if (nameChanged) {
+      await tx.product.updateMany({
+        where: { category: existing.name },
+        data: { category: name },
+      });
+      await tx.product.updateMany({
+        where: { subCategory: existing.name },
+        data: { subCategory: name },
+      });
+    }
+
+    return updated;
+  });
 
   try {
     revalidatePath("/");
     revalidatePath("/shop");
+    revalidatePath("/shop/collection");
     revalidatePath(`/shop/${existing.slug}`);
     revalidatePath(`/shop/${slug}`);
     revalidatePath("/admin/categories");
     revalidatePath("/admin/products");
+    revalidatePath("/sitemap.xml");
   } catch {
     // Non-fatal if revalidation fails in dev
   }

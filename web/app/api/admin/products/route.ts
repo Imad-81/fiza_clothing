@@ -5,20 +5,32 @@ import { requireAdmin } from "@/lib/api-require-admin";
 import { withErrorHandler } from "@/lib/with-error-handler";
 import { successResponse, errorResponse } from "@/lib/api-response";
 
+function isFiniteNonNeg(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0;
+}
+
+function isFinitePos(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && n > 0;
+}
+
+function isStringArray(val: unknown): val is string[] {
+  return Array.isArray(val) && val.every((v) => typeof v === "string");
+}
+
 function validateProductBody(body: Record<string, unknown>, isUpdate = false) {
   const errors: Record<string, string[]> = {};
 
   if (!isUpdate) {
-    if (!body.name || typeof body.name !== "string") {
+    if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
       errors.name = ["Name is required"];
     }
-    if (!body.description || typeof body.description !== "string") {
+    if (!body.description || typeof body.description !== "string" || !body.description.trim()) {
       errors.description = ["Description is required"];
     }
-    if (body.price === undefined || typeof body.price !== "number" || body.price <= 0) {
+    if (!isFinitePos(body.price)) {
       errors.price = ["Price must be a positive number"];
     }
-    if (!body.category || typeof body.category !== "string") {
+    if (!body.category || typeof body.category !== "string" || !body.category.trim()) {
       errors.category = ["Category is required"];
     }
   }
@@ -26,29 +38,33 @@ function validateProductBody(body: Record<string, unknown>, isUpdate = false) {
   if (body.slug !== undefined && typeof body.slug !== "string") {
     errors.slug = ["Slug must be a string"];
   }
-  if (
-    body.price !== undefined &&
-    (typeof body.price !== "number" || body.price <= 0)
-  ) {
+  if (body.price !== undefined && !isFinitePos(body.price)) {
     errors.price = ["Price must be a positive number"];
   }
   if (
     body.compareAt !== undefined &&
-    (typeof body.compareAt !== "number" || body.compareAt < 0)
+    body.compareAt !== null &&
+    !isFiniteNonNeg(body.compareAt)
   ) {
     errors.compareAt = ["Compare-at price must be a non-negative number"];
   }
   if (
     body.stock !== undefined &&
-    (typeof body.stock !== "number" || body.stock < 0 || !Number.isInteger(body.stock))
+    (!isFiniteNonNeg(body.stock) || !Number.isInteger(body.stock))
   ) {
     errors.stock = ["Stock must be a non-negative integer"];
   }
-  if (body.images !== undefined && !Array.isArray(body.images)) {
+  if (body.images !== undefined && !isStringArray(body.images)) {
     errors.images = ["Images must be an array of strings"];
   }
-  if (body.sizes !== undefined && !Array.isArray(body.sizes)) {
+  if (body.sizes !== undefined && !isStringArray(body.sizes)) {
     errors.sizes = ["Sizes must be an array of strings"];
+  }
+  if (body.featured !== undefined && typeof body.featured !== "boolean") {
+    errors.featured = ["Featured must be a boolean"];
+  }
+  if (body.subCategory !== undefined && typeof body.subCategory !== "string") {
+    errors.subCategory = ["Subcategory must be a string"];
   }
 
   return Object.keys(errors).length > 0 ? errors : null;
@@ -116,23 +132,30 @@ const createProduct = async (req: Request) => {
     return errorResponse("Validation failed", 400, validationErrors);
   }
 
-  const name = body.name as string;
-  const description = body.description as string;
+  const name = (body.name as string).trim();
+  const description = (body.description as string).trim();
   const price = body.price as number;
-  const compareAt = body.compareAt as number | undefined;
-  const images = body.images as string[] | undefined;
-  const sizes = body.sizes as string[] | undefined;
-  const stock = body.stock as number | undefined;
-  const featured = body.featured as boolean | undefined;
+  const compareAt =
+    typeof body.compareAt === "number" ? body.compareAt : null;
+  const images = (body.images as string[] | undefined) ?? [];
+  const sizes = (body.sizes as string[] | undefined) ?? [];
+  const stock = typeof body.stock === "number" ? body.stock : 0;
+  const featured = typeof body.featured === "boolean" ? body.featured : false;
 
-  let slug = body.slug as string | undefined;
+  const rawSlug = typeof body.slug === "string" ? body.slug.trim() : "";
+  const slug = slugify(rawSlug || name);
   if (!slug) {
-    slug = slugify(name);
+    return errorResponse("Invalid product slug", 400, {
+      slug: ["Slug cannot be empty"],
+    });
   }
 
-  const subCategory = (body.subCategory as string) || (body.category as string);
+  const categoryName = (body.category as string).trim();
+  const subCategory =
+    typeof body.subCategory === "string" && body.subCategory.trim()
+      ? body.subCategory.trim()
+      : categoryName;
 
-  const categoryName = body.category as string;
   const existingCategory = await prisma.category.findFirst({
     where: { name: categoryName },
     select: { id: true },
@@ -155,22 +178,23 @@ const createProduct = async (req: Request) => {
     });
   }
 
-  const autoInStock = stock !== undefined ? stock > 0 : true;
+  const autoInStock =
+    typeof body.inStock === "boolean" ? body.inStock && stock > 0 : stock > 0;
 
   const product = await prisma.product.create({
     data: {
-      name: name!,
+      name,
       slug,
-      description: description!,
-      price: price,
-      compareAt: compareAt ?? null,
-      images: images ?? [],
+      description,
+      price,
+      compareAt,
+      images,
       category: categoryName,
       subCategory,
-      sizes: sizes ?? [],
-      stock: stock ?? 0,
+      sizes,
+      stock,
       inStock: autoInStock,
-      featured: featured ?? false,
+      featured,
     },
   });
 

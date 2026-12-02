@@ -34,7 +34,10 @@ export async function fetchWishlist() {
   try {
     const res = await fetch("/api/wishlist");
     if (!res.ok) {
-      if (res.status === 401) return;
+      if (res.status === 401) {
+        fetched = false;
+        return;
+      }
       throw new Error("Failed to fetch wishlist");
     }
     const json = await res.json();

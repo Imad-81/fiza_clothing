@@ -50,7 +50,6 @@ export default async function FeaturedProducts() {
             <div
               key={product.id}
               className={`reveal-card ${i % 2 === 1 ? "lg:mt-12" : ""}`}
-              style={{ clipPath: "inset(0 0 100% 0)" } as React.CSSProperties}
             >
               <ProductCard product={product} />
             </div>

@@ -6,9 +6,14 @@ import type { CategorySelect } from "@/lib/queries/products";
 interface FilterChipsProps {
   categories?: CategorySelect[];
   basePath: string;
+  isSubcategoryPage?: boolean;
 }
 
-export default function FilterChips({ categories, basePath }: FilterChipsProps) {
+export default function FilterChips({
+  categories,
+  basePath,
+  isSubcategoryPage = false,
+}: FilterChipsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -21,7 +26,7 @@ export default function FilterChips({ categories, basePath }: FilterChipsProps) 
     router.push(`${basePath}?${params.toString()}`);
   };
 
-  const gender = searchParams.get("gender");
+  const gender = !isSubcategoryPage ? searchParams.get("gender") : null;
   if (gender) {
     chips.push({
       key: "gender",
@@ -30,7 +35,7 @@ export default function FilterChips({ categories, basePath }: FilterChipsProps) 
     });
   }
 
-  const categoryParam = searchParams.get("category");
+  const categoryParam = !isSubcategoryPage ? searchParams.get("category") : null;
   if (categoryParam && categories) {
     categoryParam.split(",").filter(Boolean).forEach((slug) => {
       const cat = categories.find((c) => c.slug === slug);

@@ -64,7 +64,7 @@ const formatMoney = (n: number) => `\u20B9${n.toLocaleString("en-IN")}`;
 
 export default function PlaceOrderPage() {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const loggedIn = !!session;
 
   const [items, setItems] = useState<CartItem[]>([]);
@@ -79,6 +79,8 @@ export default function PlaceOrderPage() {
   // Payment settings & manual UPI states
   const [paymentSettings, setPaymentSettings] =
     useState<PaymentSettingsData | null>(null);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [qrLoadError, setQrLoadError] = useState(false);
   const [transactionId, setTransactionId] = useState("");
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
   const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(
@@ -122,9 +124,13 @@ export default function PlaceOrderPage() {
           if (settingsJson?.success && settingsJson.data) {
             setPaymentSettings(settingsJson.data);
           }
+          setSettingsLoaded(true);
         }
       } catch {
-        if (!cancelled) setError(true);
+        if (!cancelled) {
+          setSettingsLoaded(true);
+          setError(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -160,19 +166,24 @@ export default function PlaceOrderPage() {
     }
   };
 
-  const handleCopyUpi = useCallback(() => {
+  const handleCopyUpi = useCallback(async () => {
     if (!paymentSettings?.upiId) return;
-    navigator.clipboard.writeText(paymentSettings.upiId);
-    setCopiedUpi(true);
-    setTimeout(() => setCopiedUpi(false), 2000);
+    try {
+      await navigator.clipboard.writeText(paymentSettings.upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      /* clipboard permission denied */
+    }
   }, [paymentSettings]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setPaymentError("Please upload an image file (PNG, JPG, WebP).");
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setPaymentError("Please upload a JPEG, PNG, or WebP image file.");
       return;
     }
 
@@ -183,9 +194,19 @@ export default function PlaceOrderPage() {
 
     setPaymentError("");
     setPaymentProofFile(file);
-    const localUrl = URL.createObjectURL(file);
-    setPaymentProofPreview(localUrl);
+    setPaymentProofPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
   };
+
+  useEffect(() => {
+    return () => {
+      if (paymentProofPreview) {
+        URL.revokeObjectURL(paymentProofPreview);
+      }
+    };
+  }, [paymentProofPreview]);
 
   const handleRemoveProof = () => {
     setPaymentProofFile(null);
@@ -305,26 +326,7 @@ export default function PlaceOrderPage() {
     }
   };
 
-  if (!loggedIn) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-20 text-center">
-        <h1 className="font-display text-3xl font-semibold text-brand-primary">
-          Checkout
-        </h1>
-        <p className="mt-3 text-brand-text/60">
-          Sign in to place your order.
-        </p>
-        <Link
-          href="/sign-in"
-          className="mt-8 rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90"
-        >
-          Sign In
-        </Link>
-      </div>
-    );
-  }
-
-  if (loading) {
+  if (sessionPending || (loggedIn && loading)) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="h-8 w-48 rounded bg-brand-primary/10" />
@@ -336,6 +338,25 @@ export default function PlaceOrderPage() {
           </div>
           <div className="h-64 rounded-xl bg-brand-primary/5" />
         </div>
+      </div>
+    );
+  }
+
+  if (!loggedIn) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-20 text-center">
+        <h1 className="font-display text-3xl font-semibold text-brand-primary">
+          Checkout
+        </h1>
+        <p className="mt-3 text-brand-text/60">
+          Sign in to place your order.
+        </p>
+        <Link
+          href="/sign-in?callbackURL=%2Fplace-order"
+          className="mt-8 rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-primary/90"
+        >
+          Sign In
+        </Link>
       </div>
     );
   }
@@ -509,16 +530,19 @@ export default function PlaceOrderPage() {
             <div className="mt-6 flex flex-col items-center rounded-xl border border-brand-primary/15 bg-brand-bg p-6 text-center sm:flex-row sm:items-start sm:gap-8 sm:text-left">
               {/* QR Image Container */}
               <div className="relative flex-none overflow-hidden rounded-xl border-2 border-brand-gold/30 bg-white p-3 shadow-md">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {qrImageUrl ? (
+                {qrImageUrl && !qrLoadError ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={qrImageUrl}
                     alt="Style By Fiza UPI Payment QR Code"
+                    onError={() => setQrLoadError(true)}
                     className="h-52 w-52 object-contain"
                   />
                 ) : (
-                  <div className="flex h-52 w-52 items-center justify-center bg-brand-primary/5 text-xs text-brand-text/40">
-                    Loading QR...
+                  <div className="flex h-52 w-52 items-center justify-center bg-brand-primary/5 px-4 text-center text-xs text-brand-text/50">
+                    {!settingsLoaded
+                      ? "Loading QR..."
+                      : "QR unavailable — pay using the UPI ID"}
                   </div>
                 )}
                 <div className="mt-2 text-center">
@@ -559,13 +583,13 @@ export default function PlaceOrderPage() {
                         UPI ID:
                       </span>
                       <div className="mt-1 flex items-center justify-between gap-2">
-                        <code className="font-mono text-sm font-semibold text-brand-primary">
+                        <code className="min-w-0 break-all font-mono text-sm font-semibold text-brand-primary">
                           {paymentSettings.upiId}
                         </code>
                         <button
                           type="button"
                           onClick={handleCopyUpi}
-                          className="rounded-md bg-brand-primary/10 px-2.5 py-1 text-xs font-medium text-brand-primary transition-colors hover:bg-brand-primary hover:text-white"
+                          className="shrink-0 rounded-md bg-brand-primary/10 px-2.5 py-1 text-xs font-medium text-brand-primary transition-colors hover:bg-brand-primary hover:text-white"
                         >
                           {copiedUpi ? "Copied!" : "Copy UPI ID"}
                         </button>

@@ -2,10 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/get-session";
 import { requireAuth } from "@/lib/api-require-auth";
 import { withErrorHandler } from "@/lib/with-error-handler";
-import {
-  successResponse,
-  errorResponse,
-} from "@/lib/api-response";
+import { ApiError } from "@/lib/api-errors";
+import { successResponse, errorResponse } from "@/lib/api-response";
 import {
   calculateTotals,
   validateAddress,
@@ -16,22 +14,57 @@ import {
   createRazorpayOrder,
 } from "@/lib/checkout-server";
 
+function isValidUserPaymentProof(proof: string, userId: string): boolean {
+  try {
+    const u = proof.startsWith("/")
+      ? new URL(proof, "http://localhost")
+      : new URL(proof);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+
+    const rawKey = u.pathname === "/api/uploads/file"
+      ? u.searchParams.get("key") ?? ""
+      : u.pathname;
+    const cleanKey = rawKey.replace(/^\/+/, "");
+    if (cleanKey.includes("\0") || cleanKey.split(/[\\/]/).includes("..")) {
+      return false;
+    }
+    const prefix = (process.env.S3_KEY_PREFIX ?? "").replace(/^\/+|\/+$/g, "");
+    const logicalKey =
+      prefix && cleanKey.startsWith(`${prefix}/`)
+        ? cleanKey.slice(prefix.length + 1)
+        : cleanKey;
+
+    return logicalKey.startsWith(`payment-proofs/${userId}/`);
+  } catch {
+    return false;
+  }
+}
 
 export const POST = requireAuth(
   withErrorHandler(async (req: Request) => {
     const session = (await getSession())!;
 
     const body = (await req.json()) as {
-      address: AddressInput;
+      address?: AddressInput;
       paymentMethod?: string;
       transactionId?: string;
       paymentProof?: string;
       saveAddress?: boolean;
     };
 
+    if (!body || typeof body !== "object") {
+      return errorResponse("Invalid request body", 400);
+    }
+
     const paymentMethod = body.paymentMethod || "UPI_QR";
     if (paymentMethod !== "UPI_QR" && paymentMethod !== "RAZORPAY") {
       return errorResponse("Invalid payment method.", 400);
+    }
+
+    if (!body.address || typeof body.address !== "object") {
+      return errorResponse("Shipping address is required", 400, {
+        address: ["Shipping address is required"],
+      });
     }
 
     const addressErrors = validateAddress(body.address);
@@ -43,10 +76,12 @@ export const POST = requireAuth(
       return errorResponse("Invalid address", 400, formattedErrors);
     }
 
-    // For manual UPI/QR payment, require either transaction ID or payment proof screenshot
+    const txId =
+      typeof body.transactionId === "string" ? body.transactionId.trim() : "";
+    const proof =
+      typeof body.paymentProof === "string" ? body.paymentProof.trim() : "";
+
     if (paymentMethod === "UPI_QR") {
-      const txId = body.transactionId?.trim();
-      const proof = body.paymentProof?.trim();
       if (!txId && !proof) {
         return errorResponse(
           "Please enter your UPI transaction ID or upload a payment screenshot.",
@@ -57,6 +92,35 @@ export const POST = requireAuth(
             ],
           },
         );
+      }
+
+      if (txId && (txId.length < 6 || txId.length > 64 || !/^[a-zA-Z0-9._-]+$/.test(txId))) {
+        return errorResponse("Invalid UPI transaction ID format.", 400, {
+          transactionId: ["Enter a valid UPI transaction ID (6–64 alphanumeric characters)."],
+        });
+      }
+
+      if (proof && !isValidUserPaymentProof(proof, session.user.id)) {
+        return errorResponse("Invalid payment proof reference.", 400, {
+          paymentProof: ["Payment proof must be uploaded through checkout."],
+        });
+      }
+
+      if (txId) {
+        const duplicateTx = await prisma.order.findFirst({
+          where: {
+            paymentId: txId,
+            status: { not: "cancelled" },
+          },
+          select: { id: true },
+        });
+        if (duplicateTx) {
+          return errorResponse(
+            "This UPI transaction ID has already been used for another order.",
+            409,
+            { transactionId: ["Transaction ID already used."] },
+          );
+        }
       }
     }
 
@@ -86,7 +150,6 @@ export const POST = requireAuth(
       return errorResponse("Your cart is empty", 400);
     }
 
-    // Check if any product in the cart was deleted or no longer exists
     const hasDeletedItems = rawCartItems.some(
       (item) => !item.product || item.product.deletedAt !== null,
     );
@@ -113,12 +176,27 @@ export const POST = requireAuth(
 
     const cartItems = rawCartItems;
 
+    // Aggregate quantities per productId so multiple sizes of the same product share stock accurately
+    const qtyByProduct = new Map<
+      string,
+      { qty: number; name: string; stock: number; inStock: boolean }
+    >();
     for (const item of cartItems) {
-      if (!item.product.inStock || item.product.stock < item.quantity) {
+      const prev = qtyByProduct.get(item.productId);
+      qtyByProduct.set(item.productId, {
+        qty: (prev?.qty ?? 0) + item.quantity,
+        name: item.product.name,
+        stock: item.product.stock,
+        inStock: item.product.inStock,
+      });
+    }
+
+    for (const [productId, info] of qtyByProduct.entries()) {
+      if (!info.inStock || info.stock < info.qty) {
         return errorResponse(
-          `Insufficient stock for ${item.product.name}`,
+          `Insufficient stock for ${info.name}`,
           400,
-          { productId: [item.productId] },
+          { productId: [productId] },
         );
       }
     }
@@ -131,12 +209,12 @@ export const POST = requireAuth(
     );
 
     const addressData = {
-      fullName: body.address.fullName!,
-      phone: body.address.phone!,
-      line1: body.address.line1!,
-      city: body.address.city!,
-      state: body.address.state!,
-      pincode: body.address.pincode!,
+      fullName: body.address.fullName!.trim(),
+      phone: body.address.phone!.trim(),
+      line1: body.address.line1!.trim(),
+      city: body.address.city!.trim(),
+      state: body.address.state!.trim(),
+      pincode: body.address.pincode!.trim(),
     };
 
     const orderItems = cartItems.map((item) => ({
@@ -146,9 +224,35 @@ export const POST = requireAuth(
       price: item.product.price,
     }));
 
-    // ——— UPI / QR Payment Flow (Active) ———
     if (paymentMethod === "UPI_QR") {
       const order = await prisma.$transaction(async (tx) => {
+        for (const [productId, info] of qtyByProduct.entries()) {
+          const decremented = await tx.product.updateMany({
+            where: {
+              id: productId,
+              deletedAt: null,
+              inStock: true,
+              stock: { gte: info.qty },
+            },
+            data: { stock: { decrement: info.qty } },
+          });
+          if (decremented.count === 0) {
+            throw new ApiError(
+              `Insufficient stock for ${info.name}`,
+              400,
+              { productId: [productId] },
+            );
+          }
+        }
+
+        await tx.product.updateMany({
+          where: {
+            id: { in: Array.from(qtyByProduct.keys()) },
+            stock: { lte: 0 },
+          },
+          data: { inStock: false },
+        });
+
         const created = await tx.order.create({
           data: {
             userId: session.user.id,
@@ -156,29 +260,13 @@ export const POST = requireAuth(
             status: "pending",
             address: addressData,
             paymentMethod: "UPI_QR",
-            paymentId: body.transactionId?.trim() || null,
-            paymentProof: body.paymentProof?.trim() || null,
+            paymentId: txId || null,
+            paymentProof: proof || null,
             items: { create: orderItems },
           },
           select: { id: true },
         });
 
-        // Decrement product stock
-        for (const item of orderItems) {
-          const updated = await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { decrement: item.quantity } },
-            select: { stock: true },
-          });
-          if (updated.stock <= 0) {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: { inStock: false },
-            });
-          }
-        }
-
-        // Clear customer cart
         await tx.cartItem.deleteMany({ where: { userId: session.user.id } });
 
         if (body.saveAddress) {
@@ -213,6 +301,8 @@ export const POST = requireAuth(
       );
     }
 
+    const razorpayOrder = await createRazorpayOrder(total);
+
     const pendingOrder = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -221,6 +311,7 @@ export const POST = requireAuth(
           status: "pending",
           address: addressData,
           paymentMethod: "RAZORPAY",
+          paymentId: razorpayOrder.id,
           items: { create: orderItems },
         },
         select: { id: true },
@@ -236,13 +327,6 @@ export const POST = requireAuth(
       }
 
       return created;
-    });
-
-    const razorpayOrder = await createRazorpayOrder(total);
-
-    await prisma.order.update({
-      where: { id: pendingOrder.id },
-      data: { paymentId: razorpayOrder.id },
     });
 
     return successResponse(

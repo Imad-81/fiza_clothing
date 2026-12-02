@@ -43,12 +43,19 @@ export default function Marquee() {
       });
 
       const el = trackRef.current.parentElement;
+      const onEnter = () => tween.timeScale(0.2);
+      const onLeave = () => tween.timeScale(1);
+
       if (el) {
-        el.addEventListener("mouseenter", () => tween.timeScale(0.2));
-        el.addEventListener("mouseleave", () => tween.timeScale(1));
+        el.addEventListener("mouseenter", onEnter);
+        el.addEventListener("mouseleave", onLeave);
       }
 
       return () => {
+        if (el) {
+          el.removeEventListener("mouseenter", onEnter);
+          el.removeEventListener("mouseleave", onLeave);
+        }
         tween.kill();
       };
     },

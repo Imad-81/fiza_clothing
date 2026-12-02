@@ -78,10 +78,20 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
   };
 
   const handleNameChange = (name: string) => {
-    set("name", name);
-    if (mode === "create" && !form.slug) {
-      set("slug", slugify(name));
-    }
+    setForm((prev) => {
+      const shouldSyncSlug =
+        mode === "create" && (!prev.slug || prev.slug === slugify(prev.name));
+      return {
+        ...prev,
+        name,
+        ...(shouldSyncSlug ? { slug: slugify(name) } : {}),
+      };
+    });
+    setFieldErrors((prev) => {
+      const copy = { ...prev };
+      delete copy.name;
+      return copy;
+    });
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -92,6 +102,8 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
     setServerError("");
 
     const fileList = Array.from(files);
+    const uploadedUrls: string[] = [];
+    const errors: string[] = [];
 
     try {
       const presignRes = await fetch("/api/admin/upload", {
@@ -101,55 +113,76 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
           files: fileList.map((f) => ({
             contentType: f.type,
             fileName: f.name,
+            fileSize: f.size,
           })),
         }),
       });
 
-      const presignJson = await presignRes.json();
+      const presignJson = await presignRes.json().catch(() => null);
 
-      if (!presignJson.success) {
-        setServerError(presignJson.message || "Failed to request upload URLs");
-        return;
-      }
+      if (presignRes.ok && presignJson?.success && Array.isArray(presignJson.data?.paths)) {
+        const presignedFiles = presignJson.data.paths as {
+          key: string;
+          uploadUrl: string;
+          publicUrl: string;
+          error?: string;
+        }[];
 
-      const presignedFiles = presignJson.data.paths as {
-        key: string;
-        uploadUrl: string;
-        publicUrl: string;
-        error?: string;
-      }[];
-
-      const uploadedUrls: string[] = [];
-      const errors: string[] = [];
-
-      for (let i = 0; i < fileList.length; i++) {
-        const entry = presignedFiles[i];
-        if (entry?.error) {
-          errors.push(`${fileList[i].name}: ${entry.error}`);
-          continue;
-        }
-        try {
-          const putRes = await fetch(entry.uploadUrl, {
-            method: "PUT",
-            body: fileList[i],
-            headers: { "Content-Type": fileList[i].type },
-          });
-          if (putRes.ok) {
-            uploadedUrls.push(entry.publicUrl);
-          } else {
-            errors.push(`${fileList[i].name}: upload failed (${putRes.status})`);
+        for (let i = 0; i < fileList.length; i++) {
+          const entry = presignedFiles[i];
+          if (!entry || entry.error || !entry.uploadUrl) {
+            errors.push(`${fileList[i].name}: ${entry?.error || "Presign failed"}`);
+            continue;
           }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Upload failed";
-          const isCors = msg.includes("Load failed") || msg.includes("Failed to fetch");
-          errors.push(
-            `${fileList[i].name}: ${isCors ? "CORS or Network error (check S3 CORS settings)" : msg}`,
-          );
+          try {
+            const putRes = await fetch(entry.uploadUrl, {
+              method: "PUT",
+              body: fileList[i],
+              headers: { "Content-Type": fileList[i].type },
+            });
+            if (putRes.ok) {
+              uploadedUrls.push(entry.publicUrl);
+            } else {
+              errors.push(`${fileList[i].name}: upload failed (${putRes.status})`);
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "Upload failed";
+            const isCors =
+              msg.includes("Load failed") || msg.includes("Failed to fetch");
+            errors.push(
+              `${fileList[i].name}: ${isCors ? "CORS or Network error (check S3 CORS settings)" : msg}`,
+            );
+          }
+        }
+      } else {
+        // Fallback to multipart/form-data upload when local public adapter is active
+        for (const file of fileList) {
+          const formData = new FormData();
+          formData.append("file", file);
+          try {
+            const directRes = await fetch("/api/admin/upload", {
+              method: "POST",
+              body: formData,
+            });
+            const directJson = await directRes.json().catch(() => null);
+            if (directRes.ok && directJson?.success && directJson.data?.publicUrl) {
+              uploadedUrls.push(directJson.data.publicUrl as string);
+            } else {
+              errors.push(
+                `${file.name}: ${directJson?.message || "Upload failed"}`,
+              );
+            }
+          } catch {
+            errors.push(`${file.name}: Network error`);
+          }
         }
       }
 
       if (uploadedUrls.length > 0) {
-        set("images", [...form.images, ...uploadedUrls]);
+        setForm((prev) => ({
+          ...prev,
+          images: [...prev.images, ...uploadedUrls],
+        }));
       }
       if (errors.length > 0) {
         setServerError(errors.join(", "));
@@ -163,16 +196,19 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
   };
 
   const removeImage = (index: number) => {
-    set("images", form.images.filter((_, i) => i !== index));
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== index),
+    }));
   };
 
   const toggleSize = (size: string) => {
-    set(
-      "sizes",
-      form.sizes.includes(size)
-        ? form.sizes.filter((s) => s !== size)
-        : [...form.sizes, size],
-    );
+    setForm((prev) => ({
+      ...prev,
+      sizes: prev.sizes.includes(size)
+        ? prev.sizes.filter((s) => s !== size)
+        : [...prev.sizes, size],
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -181,12 +217,18 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
     setServerError("");
     setFieldErrors({});
 
+    const parsedCompareAt = form.compareAt.trim()
+      ? parseFloat(form.compareAt)
+      : mode === "edit"
+        ? null
+        : undefined;
+
     const body: Record<string, unknown> = {
       name: form.name,
       slug: form.slug || undefined,
       description: form.description,
       price: form.price ? parseFloat(form.price) : undefined,
-      compareAt: form.compareAt ? parseFloat(form.compareAt) : undefined,
+      ...(parsedCompareAt !== undefined ? { compareAt: parsedCompareAt } : {}),
       category: form.category,
       subCategory: form.subCategory || undefined,
       sizes: form.sizes,
@@ -312,6 +354,9 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
             onChange={(e) => set("compareAt", e.target.value)}
             className="w-full rounded-lg border border-brand-primary/15 bg-brand-bg px-4 py-2.5 text-sm text-brand-text outline-none transition-colors focus:border-brand-gold"
           />
+          {fieldErrors.compareAt && (
+            <p className="mt-1 text-xs text-red-500">{fieldErrors.compareAt[0]}</p>
+          )}
         </div>
       </div>
 
@@ -444,7 +489,7 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
             <span>{uploading ? "…" : "+"}</span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/svg+xml"
+              accept="image/jpeg,image/png,image/webp"
               multiple
               onChange={handleImageUpload}
               className="hidden"
@@ -452,6 +497,9 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
             />
           </label>
         </div>
+        {fieldErrors.images && (
+          <p className="mt-1 text-xs text-red-500">{fieldErrors.images[0]}</p>
+        )}
       </div>
 
       {/* Submit / Cancel Actions */}
@@ -466,10 +514,10 @@ export function ProductForm({ mode, initialData, productId }: ProductFormProps) 
 
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || uploading}
           className="rounded-lg bg-brand-primary px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-primary/90 disabled:opacity-60 min-h-[46px]"
         >
-          {saving ? "Saving…" : mode === "create" ? "Create Product" : "Save Changes"}
+          {saving ? "Saving…" : uploading ? "Uploading…" : mode === "create" ? "Create Product" : "Save Changes"}
         </button>
       </div>
     </form>

@@ -116,3 +116,20 @@ export function getTimeline(currentStatus: string): TimelineStep[] {
 export function isTerminalStatus(status: string): boolean {
   return status === "delivered" || status === "cancelled";
 }
+
+const ALLOWED_TRANSITIONS: Record<WritableOrderStatus, readonly WritableOrderStatus[]> = {
+  pending: ["confirmed", "processing", "shipped", "out_for_delivery", "delivered", "cancelled"],
+  confirmed: ["processing", "shipped", "out_for_delivery", "delivered", "cancelled"],
+  processing: ["shipped", "out_for_delivery", "delivered", "cancelled"],
+  shipped: ["out_for_delivery", "delivered", "cancelled"],
+  out_for_delivery: ["delivered", "cancelled"],
+  delivered: [],
+  cancelled: ["confirmed", "processing"],
+};
+
+export function isValidOrderTransition(from: string, to: string): boolean {
+  if (!isWritableOrderStatus(from) || !isWritableOrderStatus(to)) {
+    return false;
+  }
+  return ALLOWED_TRANSITIONS[from].includes(to);
+}

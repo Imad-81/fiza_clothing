@@ -6,14 +6,21 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
-const BUCKET = process.env.S3_BUCKET_NAME ?? "aarovi-storage-s3";
-const REGION = process.env.AWS_REGION ?? "ap-southeast-2";
+const BUCKET = process.env.S3_BUCKET_NAME;
+const REGION = process.env.AWS_REGION ?? "us-east-1";
 const PREFIX = (process.env.S3_KEY_PREFIX ?? "").replace(/\/+$/, "");
 
 async function main() {
+  if (!BUCKET) {
+    console.error("S3_BUCKET_NAME is required");
+    process.exit(1);
+  }
+  const useSsl =
+    process.env.DATABASE_SSL === "true" ||
+    Boolean(process.env.DATABASE_URL?.includes("sslmode=require"));
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   });
   const adapter = new PrismaPg(pool);
   const prisma = new PrismaClient({ adapter });
@@ -60,6 +67,7 @@ async function main() {
     console.log("Done! payment_qr_url configured successfully.");
   } catch (err) {
     console.error("Error uploading QR to S3:", err);
+    process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
     await pool.end();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import type { PaymentSettings } from "@/lib/settings";
 
 interface SettingsClientProps {
@@ -8,6 +9,7 @@ interface SettingsClientProps {
 }
 
 export function SettingsClient({ initialPayment }: SettingsClientProps) {
+  const router = useRouter();
   const [qrCodeUrl, setQrCodeUrl] = useState(initialPayment.qrCodeUrl);
   const [upiId, setUpiId] = useState(initialPayment.upiId);
   const [accountName, setAccountName] = useState(initialPayment.accountName);
@@ -57,6 +59,7 @@ export function SettingsClient({ initialPayment }: SettingsClientProps) {
       const newUrl = json.data.publicUrl;
       setQrCodeUrl(newUrl);
       setSuccessMsg("Payment QR code uploaded and updated successfully!");
+      router.refresh();
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to upload QR code",
@@ -93,6 +96,7 @@ export function SettingsClient({ initialPayment }: SettingsClientProps) {
       }
 
       setSuccessMsg("Payment settings saved successfully!");
+      router.refresh();
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to save settings",
@@ -143,14 +147,13 @@ export function SettingsClient({ initialPayment }: SettingsClientProps) {
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full sm:w-auto rounded-lg bg-brand-primary px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-primary/90 disabled:opacity-60 min-h-[42px]"
               >
-                {uploading ? "Uploading to S3..." : "Upload New QR to S3"}
+                {uploading ? "Uploading..." : "Upload New QR Image"}
               </button>
             </div>
           </div>
 
           <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
             <div className="relative flex-none overflow-hidden rounded-xl border-2 border-brand-gold/30 bg-white p-3 shadow-md">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               {qrCodeUrl ? (
                 <img
                   src={qrCodeUrl}
@@ -169,7 +172,7 @@ export function SettingsClient({ initialPayment }: SettingsClientProps) {
               </div>
             </div>
 
-            <div className="flex-1 space-y-3">
+            <div className="w-full flex-1 space-y-3">
               <div>
                 <label className="block text-xs font-medium text-brand-text/70">
                   QR Code Image URL (S3 / Public Path)

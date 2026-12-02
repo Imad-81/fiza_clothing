@@ -65,13 +65,13 @@ export const POST = requireAuth(
     return tx.address.create({
       data: {
         userId: session.user.id,
-        fullName: body.fullName!,
-        phone: body.phone!,
-        line1: body.line1!,
-        city: body.city!,
-        state: body.state!,
-        pincode: body.pincode!,
-        isDefault: body.isDefault ?? false,
+        fullName: body.fullName!.trim(),
+        phone: body.phone!.trim(),
+        line1: body.line1!.trim(),
+        city: body.city!.trim(),
+        state: body.state!.trim(),
+        pincode: body.pincode!.trim(),
+        isDefault: Boolean(body.isDefault),
       },
       select: {
         id: true,

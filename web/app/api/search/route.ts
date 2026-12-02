@@ -24,6 +24,7 @@ export const GET = withErrorHandler(async (req: Request) => {
       price: true,
       images: true,
       category: true,
+      inStock: true,
     },
     orderBy: { featured: "desc" },
   });

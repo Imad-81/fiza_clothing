@@ -39,19 +39,6 @@ export default async function CollectionPage({
     categories,
   );
 
-  const filterKey = [
-    sp.q ?? "",
-    sp.gender ?? "",
-    (Array.isArray(sp.category) ? sp.category.join(",") : sp.category) ?? "",
-    (Array.isArray(sp.subCategory)
-      ? sp.subCategory.join(",")
-      : sp.subCategory) ?? "",
-    sp.minPrice ?? "",
-    sp.maxPrice ?? "",
-    sp.inStock ?? "",
-    sp.sort ?? "",
-  ].join("|");
-
   return (
     <>
       <JsonLd
@@ -61,12 +48,12 @@ export default async function CollectionPage({
         ])}
       />
       <ProductGridClient
-      key={filterKey}
-      basePath="/shop/collection"
-      title="Collection"
-      initialProducts={products as ProductCardSelect[]}
-      initialPagination={pagination as PaginationMeta}
-      categories={categories as CategorySelect[]}
-    />
-    </>);
+        basePath="/shop/collection"
+        title="Collection"
+        initialProducts={products as ProductCardSelect[]}
+        initialPagination={pagination as PaginationMeta}
+        categories={categories as CategorySelect[]}
+      />
+    </>
+  );
 }

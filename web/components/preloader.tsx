@@ -4,16 +4,35 @@ import { useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap, SplitText, prefersReducedMotion } from "@/lib/animations";
 
+const PRELOADER_SESSION_KEY = "fiza:preloader-seen";
+
 export default function Preloader() {
   const containerRef = useRef<HTMLDivElement>(null);
   const wordmarkRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const subtitleRef = useRef<HTMLParagraphElement>(null);
   const ruleRef = useRef<HTMLDivElement>(null);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem(PRELOADER_SESSION_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const dismiss = () => {
+    try {
+      sessionStorage.setItem(PRELOADER_SESSION_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    setHidden(true);
+  };
 
   useGSAP(
     () => {
+      if (hidden) return;
       const container = containerRef.current;
       const wordmark = wordmarkRef.current;
       const title = titleRef.current;
@@ -21,12 +40,16 @@ export default function Preloader() {
       const rule = ruleRef.current;
 
       if (!container || prefersReducedMotion()) {
-        setHidden(true);
+        dismiss();
         return;
       }
 
-      // Split only the title header, not the subtitle or container,
-      // preventing broken character wrapping on the subtitle
+      try {
+        sessionStorage.setItem(PRELOADER_SESSION_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+
       const chars = title ? SplitText.create(title, { type: "chars" }) : null;
 
       const tl = gsap.timeline({
@@ -36,7 +59,6 @@ export default function Preloader() {
         },
       });
 
-      // 1. Reveal title letters with an elegant stagger
       if (chars) {
         gsap.set(chars.chars, { y: 40, opacity: 0 });
         tl.to(
@@ -52,7 +74,6 @@ export default function Preloader() {
         );
       }
 
-      // 2. Reveal subtitle smoothly as a cohesive element
       if (subtitle) {
         gsap.set(subtitle, { opacity: 0, y: 15 });
         tl.to(
@@ -67,7 +88,6 @@ export default function Preloader() {
         );
       }
 
-      // 3. Expand accent rule line
       if (rule) {
         tl.to(
           rule,
@@ -80,42 +100,39 @@ export default function Preloader() {
         );
       }
 
-      // 4. Stay on screen: give visitor ~1.3s dwell time to comfortably read and appreciate the brand lockup
-      const exitStartTime = 2.4;
+      const exitStartTime = 1.8;
 
-      // Allow clicks to pass through as exit transition begins
       tl.set(container, { pointerEvents: "none" }, exitStartTime);
 
-      // 5. Elegant exit: wordmark floats up slightly while fading out
       if (wordmark) {
         tl.to(
           wordmark,
           {
             opacity: 0,
             y: -18,
-            duration: 0.5,
+            duration: 0.45,
             ease: "power2.inOut",
           },
           exitStartTime,
         );
       }
 
-      // 6. Smooth curtain reveal
       tl.to(
         container,
         {
           scaleY: 0,
-          duration: 0.8,
+          duration: 0.65,
           ease: "power4.inOut",
         },
-        exitStartTime + 0.15,
+        exitStartTime + 0.1,
       );
 
       return () => {
+        tl.kill();
         chars?.revert();
       };
     },
-    [],
+    [hidden],
   );
 
   if (hidden) return null;
@@ -123,11 +140,12 @@ export default function Preloader() {
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden bg-brand-espresso"
+      onClick={dismiss}
+      className="fixed inset-0 z-[200] flex cursor-pointer items-center justify-center overflow-hidden bg-brand-espresso"
       style={{ transformOrigin: "bottom center" }}
       aria-hidden="true"
     >
-      <div ref={wordmarkRef} className="text-center px-4">
+      <div ref={wordmarkRef} className="px-4 text-center">
         <h2
           ref={titleRef}
           className="font-hero text-[clamp(1.75rem,6vw,4.5rem)] font-bold leading-none tracking-[0.14em] text-brand-ivory whitespace-nowrap"

@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/api-require-admin";
 import { withErrorHandler } from "@/lib/with-error-handler";
 import { successResponse } from "@/lib/api-response";
 import {
-  ORDER_STATUSES,
+  WRITABLE_STATUSES,
   adminStatusLabel,
   statusBadgeColor,
 } from "@/lib/order-status";
@@ -18,7 +18,7 @@ const listOrders = async (req: Request) => {
 
   const where: Record<string, unknown> = {};
 
-  if (status && (ORDER_STATUSES as readonly string[]).includes(status)) {
+  if (status && (WRITABLE_STATUSES as readonly string[]).includes(status)) {
     where.status = status;
   }
 

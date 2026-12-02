@@ -51,8 +51,13 @@ function dispatchEmailsAfter(
   });
 }
 
-function validateSpec(spec: CustomizeSpec) {
+function validateSpec(spec: CustomizeSpec, userId: string) {
   const errors: Record<string, string[]> = {};
+
+  if (!spec.selections || typeof spec.selections !== "object" || Array.isArray(spec.selections)) {
+    errors.selections = ["Selections are required"];
+    return errors;
+  }
 
   for (const required of REQUIRED_GROUPS) {
     const val = spec.selections[required];
@@ -82,10 +87,10 @@ function validateSpec(spec: CustomizeSpec) {
     errors.occasion = ["Invalid occasion"];
   }
 
-  if (typeof spec.notes !== "string") {
+  if (spec.notes !== undefined && typeof spec.notes !== "string") {
     errors.notes = ["Notes must be a string"];
   }
-  if (typeof spec.colorMatchReference !== "boolean") {
+  if (spec.colorMatchReference !== undefined && typeof spec.colorMatchReference !== "boolean") {
     errors.colorMatchReference = ["colorMatchReference must be a boolean"];
   }
 
@@ -93,9 +98,29 @@ function validateSpec(spec: CustomizeSpec) {
     errors.referenceKeys = ["referenceKeys must be an array"];
   } else if (spec.referenceKeys.length > 5) {
     errors.referenceKeys = ["Maximum 5 reference images allowed"];
+  } else if (
+    spec.referenceKeys.some(
+      (k) => typeof k !== "string" || !k.includes(`customize/${userId}/`),
+    )
+  ) {
+    errors.referenceKeys = ["Invalid reference media key"];
+  }
+
+  if (spec.requiredBy) {
+    const parsedDate = new Date(spec.requiredBy);
+    if (Number.isNaN(parsedDate.getTime())) {
+      errors.requiredBy = ["Invalid requiredBy date"];
+    }
   }
 
   return Object.keys(errors).length > 0 ? errors : null;
+}
+
+function inferContentTypeFromKey(key: string): string {
+  const lower = key.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
 }
 
 const handleCreate = async (req: Request) => {
@@ -108,11 +133,15 @@ const handleCreate = async (req: Request) => {
 
   const body = (await req.json()) as CustomizeSpec & { garment?: string };
 
-  if (!body.garment) {
+  if (!body.garment || typeof body.garment !== "string") {
     return errorResponse("Garment selection is required", 400);
   }
 
-  const validationErrors = validateSpec(body);
+  if (!isValidSelection("garment", body.garment)) {
+    return errorResponse("Invalid garment selection", 400);
+  }
+
+  const validationErrors = validateSpec(body, userId);
   if (validationErrors) {
     return errorResponse("Validation failed", 400, validationErrors);
   }
@@ -141,9 +170,9 @@ const handleCreate = async (req: Request) => {
       garment: body.garment,
       spec: {
         selections: body.selections,
-        colorMatchReference: body.colorMatchReference,
+        colorMatchReference: Boolean(body.colorMatchReference),
       },
-      notes: body.notes || null,
+      notes: typeof body.notes === "string" ? body.notes || null : null,
       occasion: typeof occasionVal === "string" ? occasionVal : null,
       budgetTier: body.budgetTier || null,
       requiredBy: body.requiredBy ? new Date(body.requiredBy) : null,
@@ -151,7 +180,7 @@ const handleCreate = async (req: Request) => {
       media: {
         create: (body.referenceKeys ?? []).map((key) => ({
           key,
-          contentType: "image/jpeg",
+          contentType: inferContentTypeFromKey(key),
         })),
       },
     },

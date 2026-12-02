@@ -95,11 +95,16 @@ export default function NewsletterSection() {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="mx-auto mt-10 flex max-w-lg flex-col gap-4 sm:flex-row sm:items-end"
+                className="mx-auto mt-10 flex max-w-lg flex-col gap-4 sm:flex-row sm:items-start"
               >
-                <div className="relative flex-1 text-left">
+                <div className="flex-1 text-left">
                   <input
                     type="email"
+                    aria-label="Email address"
+                    aria-invalid={status === "error"}
+                    aria-describedby={
+                      status === "error" && message ? "newsletter-error" : undefined
+                    }
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -113,7 +118,11 @@ export default function NewsletterSection() {
                     className="w-full border-b border-[#2B2325]/30 bg-transparent px-1 py-3 font-serif text-lg italic text-[#1F191B] placeholder-[#2B2325]/40 outline-none transition-colors focus:border-[#A85A50] disabled:opacity-50"
                   />
                   {status === "error" && message && (
-                    <p className="absolute -bottom-6 left-1 text-xs text-rose-700">
+                    <p
+                      id="newsletter-error"
+                      role="alert"
+                      className="mt-2 px-1 text-xs text-rose-700"
+                    >
                       {message}
                     </p>
                   )}

@@ -140,6 +140,7 @@ export function clearDraft() {
   customizeDraft.set(emptyDraft());
   if (typeof window !== "undefined") {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   }
 }
 

@@ -42,8 +42,10 @@ export default async function AdminCustomizeListPage({
   });
 
   const statusCounts: Record<string, number> = {};
+  let totalAll = 0;
   for (const s of allStatus) {
     statusCounts[s.status] = s._count.status;
+    totalAll += s._count.status;
   }
 
   const formatDate = (iso: string) =>
@@ -75,7 +77,7 @@ export default async function AdminCustomizeListPage({
               : "bg-brand-primary/5 text-brand-text/70 hover:bg-brand-primary/10"
           }`}
         >
-          All ({requests.length})
+          All ({totalAll})
         </Link>
         {CUSTOMIZATION_STATUSES.map((s) => {
           const active = statusFilter === s;

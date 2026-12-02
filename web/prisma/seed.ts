@@ -371,14 +371,18 @@ const products: SeedProduct[] = [
 ];
 
 async function main() {
-  console.log("Clearing existing data...");
-  await prisma.address.deleteMany();
-  await prisma.wishlistItem.deleteMany();
-  await prisma.cartItem.deleteMany();
-  await prisma.orderItem.deleteMany();
-  await prisma.order.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.category.deleteMany();
+  if (process.env.SEED_RESET === "true") {
+    console.log("SEED_RESET=true — clearing existing data...");
+    await prisma.address.deleteMany();
+    await prisma.wishlistItem.deleteMany();
+    await prisma.cartItem.deleteMany();
+    await prisma.orderItem.deleteMany();
+    await prisma.order.deleteMany();
+    await prisma.product.deleteMany();
+    await prisma.category.deleteMany();
+  } else {
+    console.log("Running non-destructive upsert seed (set SEED_RESET=true to reset)...");
+  }
 
   console.log("Seeding categories...");
   for (const cat of categories) {
@@ -405,7 +409,12 @@ async function main() {
 
   console.log("Seeding admin user...");
   const adminEmail = process.env.ADMIN_EMAIL || "admin@stylebyfiza.com";
-  const adminPassword = process.env.ADMIN_PASSWORD || "Admin@Fiza2026!";
+  const adminPassword =
+    process.env.ADMIN_PASSWORD ||
+    (process.env.NODE_ENV === "production" ? "" : "Admin@Fiza2026!");
+  if (!adminPassword) {
+    throw new Error("ADMIN_PASSWORD env var is required when seeding in production");
+  }
   const adminName = "Admin Fiza";
 
   const existingAdmin = await prisma.user.findUnique({

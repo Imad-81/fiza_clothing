@@ -93,18 +93,27 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
       return;
     }
     startTransition(() => setLoading(true));
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
         const json = await res.json();
         setResults(json.data ?? []);
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setResults([]);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   const persistSearch = useCallback((term: string) => {
@@ -115,6 +124,7 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
       const next = [trimmed, ...filtered].slice(0, MAX_RECENT);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
       } catch {
         /* ignore */
       }
@@ -155,6 +165,7 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
     setRecentSearches([]);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       /* ignore */
     }
@@ -275,7 +286,7 @@ export default function SearchOverlay({ open, onClose }: SearchOverlayProps) {
             {showResults && !loading && results.length > 0 && (
               <ul className="space-y-2" role="listbox" aria-label="Search results">
                 {results.map((product) => (
-                  <li key={product.id}>
+                  <li key={product.id} role="none">
                     <button
                       type="button"
                       role="option"

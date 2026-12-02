@@ -1,12 +1,24 @@
+import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { slugify } from "@/lib/slugify";
 import { requireAdmin } from "@/lib/api-require-admin";
 import { withErrorHandler } from "@/lib/with-error-handler";
-import { successResponse, errorResponse, notFoundResponse } from "@/lib/api-response";
+import {
+  successResponse,
+  errorResponse,
+  notFoundResponse,
+} from "@/lib/api-response";
 
-const getProduct = async (req: Request) => {
-  const url = new URL(req.url);
-  const productId = url.pathname.split("/").filter(Boolean).pop() ?? "";
+interface AdminProductRouteContext {
+  params: Promise<{ productId: string }>;
+}
+
+const getProduct = async (
+  _req: NextRequest,
+  ctx: AdminProductRouteContext,
+) => {
+  const { productId } = await ctx.params;
 
   const product = await prisma.product.findFirst({
     where: { id: productId, deletedAt: null },
@@ -19,13 +31,15 @@ const getProduct = async (req: Request) => {
   return successResponse(product);
 };
 
-const updateProduct = async (req: Request) => {
-  const url = new URL(req.url);
-  const productId = url.pathname.split("/").filter(Boolean).pop() ?? "";
+const updateProduct = async (
+  req: NextRequest,
+  ctx: AdminProductRouteContext,
+) => {
+  const { productId } = await ctx.params;
 
   const existing = await prisma.product.findFirst({
     where: { id: productId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, stock: true },
   });
 
   if (!existing) {
@@ -35,61 +49,93 @@ const updateProduct = async (req: Request) => {
   const body = (await req.json()) as Record<string, unknown>;
   const errors: Record<string, string[]> = {};
 
-  if (body.name !== undefined && typeof body.name !== "string") {
-    errors.name = ["Name must be a string"];
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
+    errors.name = ["Name must be a non-empty string"];
   }
-  if (body.description !== undefined && typeof body.description !== "string") {
-    errors.description = ["Description must be a string"];
+  if (
+    body.description !== undefined &&
+    (typeof body.description !== "string" || !body.description.trim())
+  ) {
+    errors.description = ["Description must be a non-empty string"];
   }
   if (
     body.price !== undefined &&
-    (typeof body.price !== "number" || body.price <= 0)
+    (typeof body.price !== "number" || !Number.isFinite(body.price) || body.price <= 0)
   ) {
     errors.price = ["Price must be a positive number"];
   }
   if (
     body.compareAt !== undefined &&
-    (typeof body.compareAt !== "number" || body.compareAt < 0)
+    body.compareAt !== null &&
+    (typeof body.compareAt !== "number" ||
+      !Number.isFinite(body.compareAt) ||
+      body.compareAt < 0)
   ) {
     errors.compareAt = ["Compare-at price must be a non-negative number"];
   }
   if (
     body.stock !== undefined &&
-    (typeof body.stock !== "number" || body.stock < 0 || !Number.isInteger(body.stock))
+    (typeof body.stock !== "number" ||
+      !Number.isFinite(body.stock) ||
+      body.stock < 0 ||
+      !Number.isInteger(body.stock))
   ) {
     errors.stock = ["Stock must be a non-negative integer"];
   }
-  if (body.images !== undefined && !Array.isArray(body.images)) {
+  if (
+    body.images !== undefined &&
+    (!Array.isArray(body.images) || !body.images.every((i) => typeof i === "string"))
+  ) {
     errors.images = ["Images must be an array of strings"];
   }
-  if (body.sizes !== undefined && !Array.isArray(body.sizes)) {
+  if (
+    body.sizes !== undefined &&
+    (!Array.isArray(body.sizes) || !body.sizes.every((s) => typeof s === "string"))
+  ) {
     errors.sizes = ["Sizes must be an array of strings"];
   }
   if (body.category !== undefined && typeof body.category !== "string") {
     errors.category = ["Category must be a string"];
   }
+  if (body.subCategory !== undefined && typeof body.subCategory !== "string") {
+    errors.subCategory = ["Subcategory must be a string"];
+  }
+  if (body.featured !== undefined && typeof body.featured !== "boolean") {
+    errors.featured = ["Featured must be a boolean"];
+  }
+  if (body.inStock !== undefined && typeof body.inStock !== "boolean") {
+    errors.inStock = ["inStock must be a boolean"];
+  }
   if (body.slug !== undefined && typeof body.slug !== "string") {
     errors.slug = ["Slug must be a string"];
+  }
+
+  let normalizedSlug: string | undefined;
+  if (body.slug !== undefined && typeof body.slug === "string") {
+    normalizedSlug = slugify(body.slug);
+    if (!normalizedSlug) {
+      errors.slug = ["Slug cannot be empty"];
+    }
   }
 
   if (Object.keys(errors).length > 0) {
     return errorResponse("Validation failed", 400, errors);
   }
 
-  if (body.slug) {
+  if (normalizedSlug) {
     const slugProduct = await prisma.product.findFirst({
-      where: { slug: body.slug as string, deletedAt: null },
+      where: { slug: normalizedSlug, deletedAt: null },
       select: { id: true },
     });
     if (slugProduct && slugProduct.id !== productId) {
       return errorResponse("Slug must be unique", 400, {
-        slug: [`Slug "${body.slug}" is already taken`],
+        slug: [`Slug "${normalizedSlug}" is already taken`],
       });
     }
   }
 
   if (body.category) {
-    const catName = body.category as string;
+    const catName = (body.category as string).trim();
     const catExists = await prisma.category.findFirst({
       where: { name: catName },
       select: { id: true },
@@ -103,28 +149,33 @@ const updateProduct = async (req: Request) => {
 
   const data: Record<string, unknown> = {};
 
-  if (body.name !== undefined) data.name = body.name;
-  if (body.description !== undefined) data.description = body.description;
+  if (typeof body.name === "string") data.name = body.name.trim();
+  if (typeof body.description === "string") data.description = body.description.trim();
   if (body.price !== undefined) data.price = body.price;
   if (body.compareAt !== undefined) data.compareAt = body.compareAt;
   if (body.images !== undefined) data.images = body.images;
   if (body.sizes !== undefined) data.sizes = body.sizes;
   if (body.featured !== undefined) data.featured = body.featured;
-  if (body.category !== undefined) {
-    data.category = body.category;
+  if (typeof body.category === "string") {
+    const cat = body.category.trim();
+    data.category = cat;
     if (!body.subCategory) {
-      data.subCategory = body.category;
+      data.subCategory = cat;
     }
   }
-  if (body.subCategory !== undefined) data.subCategory = body.subCategory;
+  if (typeof body.subCategory === "string" && body.subCategory.trim()) {
+    data.subCategory = body.subCategory.trim();
+  }
 
-  if (body.slug !== undefined) {
-    data.slug = body.slug;
+  if (normalizedSlug !== undefined) {
+    data.slug = normalizedSlug;
   }
 
   if (body.stock !== undefined) {
     data.stock = body.stock;
     data.inStock = (body.stock as number) > 0;
+  } else if (typeof body.inStock === "boolean") {
+    data.inStock = body.inStock && existing.stock > 0;
   }
 
   const product = await prisma.product.update({
@@ -146,9 +197,11 @@ const updateProduct = async (req: Request) => {
   return successResponse(product);
 };
 
-const deleteProduct = async (req: Request) => {
-  const url = new URL(req.url);
-  const productId = url.pathname.split("/").filter(Boolean).pop() ?? "";
+const deleteProduct = async (
+  _req: NextRequest,
+  ctx: AdminProductRouteContext,
+) => {
+  const { productId } = await ctx.params;
 
   const existing = await prisma.product.findFirst({
     where: { id: productId, deletedAt: null },
@@ -160,7 +213,6 @@ const deleteProduct = async (req: Request) => {
   }
 
   const product = await prisma.$transaction(async (tx) => {
-    // 1. Soft-delete the product and reset visibility flags
     const updated = await tx.product.update({
       where: { id: productId },
       data: {
@@ -172,12 +224,10 @@ const deleteProduct = async (req: Request) => {
       },
     });
 
-    // 2. Cascade delete active cart items referencing this product
     await tx.cartItem.deleteMany({
       where: { productId },
     });
 
-    // 3. Cascade delete active wishlist items referencing this product
     await tx.wishlistItem.deleteMany({
       where: { productId },
     });
@@ -185,7 +235,6 @@ const deleteProduct = async (req: Request) => {
     return updated;
   });
 
-  // 4. Invalidate Next.js cache so storefront pages immediately update
   try {
     revalidatePath("/", "page");
     revalidatePath("/shop", "page");

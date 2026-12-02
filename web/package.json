@@ -10,6 +10,7 @@
     "start": "next start",
     "clean": "rm -rf .next",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",

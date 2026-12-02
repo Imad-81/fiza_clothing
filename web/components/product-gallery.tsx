@@ -10,7 +10,10 @@ interface ProductGalleryProps {
 
 export default function ProductGallery({ images, name }: ProductGalleryProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [imgError, setImgError] = useState(false);
+  const [failedIndices, setFailedIndices] = useState<Set<number>>(new Set());
+  const imgError = failedIndices.has(currentIndex);
+  const markFailed = (idx: number) =>
+    setFailedIndices((prev) => new Set(prev).add(idx));
   const [pos, setPos] = useState({ x: 50, y: 50 });
   const [zoomed, setZoomed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,10 +41,8 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
     if (Math.abs(diff) > 40) {
       if (diff > 0 && currentIndex < images.length - 1) {
         setCurrentIndex((i) => i + 1);
-        setImgError(false);
       } else if (diff < 0 && currentIndex > 0) {
         setCurrentIndex((i) => i - 1);
-        setImgError(false);
       }
     }
     touchStartX.current = null;
@@ -76,7 +77,7 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
               transform: zoomed ? "scale(1.5)" : "scale(1)",
               transformOrigin: `${pos.x}% ${pos.y}%`,
             }}
-            onError={() => setImgError(true)}
+            onError={() => markFailed(currentIndex)}
             priority
           />
         )}
@@ -87,11 +88,9 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
         <div className="mt-3 flex justify-center gap-1.5 lg:hidden">
           {images.map((_, i) => (
             <button
+              type="button"
               key={i}
-              onClick={() => {
-                setCurrentIndex(i);
-                setImgError(false);
-              }}
+              onClick={() => setCurrentIndex(i)}
               className={`h-1.5 rounded-full transition-all ${
                 i === currentIndex ? "w-6 bg-brand-primary" : "w-1.5 bg-brand-primary/20"
               }`}
@@ -106,11 +105,9 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
         <div className="mt-4 flex gap-2 overflow-x-auto">
           {images.map((src, i) => (
             <button
+              type="button"
               key={i}
-              onClick={() => {
-                setCurrentIndex(i);
-                setImgError(false);
-              }}
+              onClick={() => setCurrentIndex(i)}
               aria-current={i === currentIndex ? "true" : undefined}
               className={`relative aspect-square w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${
                 i === currentIndex
@@ -118,13 +115,20 @@ export default function ProductGallery({ images, name }: ProductGalleryProps) {
                   : "border-transparent hover:border-brand-primary/20"
               }`}
             >
-              <Image
-                src={src}
-                alt={`${name} ${i + 1}`}
-                fill
-                sizes="64px"
-                className="object-cover"
-              />
+              {failedIndices.has(i) ? (
+                <div className="flex h-full w-full items-center justify-center bg-brand-bg text-[10px] text-brand-text/40">
+                  {name.charAt(0)}
+                </div>
+              ) : (
+                <Image
+                  src={src}
+                  alt={`${name} ${i + 1}`}
+                  fill
+                  sizes="64px"
+                  className="object-cover"
+                  onError={() => markFailed(i)}
+                />
+              )}
             </button>
           ))}
         </div>

@@ -71,21 +71,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const { products, pagination } = await fetchProducts(
     {
       ...queryParams,
+      gender: undefined,
+      category: undefined,
       page: 1,
       subCategory: [category.name],
     },
     categories,
   );
-
-  const filterKey = [
-    subcategory,
-    sp.gender ?? "",
-    (Array.isArray(sp.category) ? sp.category.join(",") : sp.category) ?? "",
-    sp.minPrice ?? "",
-    sp.maxPrice ?? "",
-    sp.inStock ?? "",
-    sp.sort ?? "",
-  ].join("|");
 
   return (
     <>
@@ -97,7 +89,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         ])}
       />
       <ProductGridClient
-        key={filterKey}
         basePath={`/shop/${subcategory}`}
         title={category.name}
         description={category.description}
@@ -105,6 +96,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         initialPagination={pagination as PaginationMeta}
         categories={categories as CategorySelect[]}
         fixedParams={{ subCategory: category.name }}
+        isSubcategoryPage
       />
     </>
   );

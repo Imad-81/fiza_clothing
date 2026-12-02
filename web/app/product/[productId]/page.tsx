@@ -131,8 +131,16 @@ export default async function ProductPage({ params }: Props) {
 
           <ProductActions
             productId={product.id}
+            product={{
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              price: product.price,
+              images: product.images,
+            }}
             sizes={product.sizes}
             inStock={product.inStock}
+            stock={product.stock}
           />
         </div>
       </div>
@@ -151,8 +159,7 @@ export default async function ProductPage({ params }: Props) {
           </div>
         </section>
       )}
-
-      <RecentlyViewed excludeId={product.id} />
     </div>
+    <RecentlyViewed excludeId={product.id} />
     </>);
 }

@@ -9,48 +9,69 @@ export interface SendResult {
   error?: string;
 }
 
+const DISABLED_RESULT: SendResult = {
+  ok: false,
+  error: "Email service disabled",
+};
+
 export async function sendOrderConfirmationEmail(
-  _order: OrderForEmail,
+  order: OrderForEmail,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void order;
+  return DISABLED_RESULT;
 }
 
 export async function sendOrderStatusUpdateEmail(
-  _order: OrderForEmail,
-  _newStatus: string,
+  order: OrderForEmail,
+  newStatus: string,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void order;
+  void newStatus;
+  return DISABLED_RESULT;
 }
 
 export async function sendOrderCancellationEmail(
-  _order: OrderForEmail,
+  order: OrderForEmail,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void order;
+  return DISABLED_RESULT;
 }
 
 export async function sendCustomizationConfirmationEmail(
-  _requestId: string,
-  _userEmail: string,
-  _garment: string,
+  requestId: string,
+  userEmail: string,
+  garment: string,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void requestId;
+  void userEmail;
+  void garment;
+  return DISABLED_RESULT;
 }
 
 export async function sendCustomizationAdminNotifyEmail(
-  _requestId: string,
-  _garment: string,
-  _occasion: string | null,
-  _budgetTier: string | null,
-  _userEmail: string,
+  requestId: string,
+  garment: string,
+  occasion: string | null,
+  budgetTier: string | null,
+  userEmail: string,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void requestId;
+  void garment;
+  void occasion;
+  void budgetTier;
+  void userEmail;
+  return DISABLED_RESULT;
 }
 
 export async function sendCustomizationStatusUpdateEmail(
-  _requestId: string,
-  _userEmail: string,
-  _garment: string,
-  _newStatus: string,
+  requestId: string,
+  userEmail: string,
+  garment: string,
+  newStatus: string,
 ): Promise<SendResult> {
-  return { ok: false, error: "Email service disabled (Resend removed)" };
+  void requestId;
+  void userEmail;
+  void garment;
+  void newStatus;
+  return DISABLED_RESULT;
 }

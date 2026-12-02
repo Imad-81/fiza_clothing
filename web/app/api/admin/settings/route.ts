@@ -1,6 +1,7 @@
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/api-require-admin";
 import { withErrorHandler } from "@/lib/with-error-handler";
-import { successResponse } from "@/lib/api-response";
+import { successResponse, errorResponse } from "@/lib/api-response";
 import { getPaymentSettings, setSetting } from "@/lib/settings";
 
 const getSettings = async () => {
@@ -12,23 +13,36 @@ const getSettings = async () => {
 
 const updateSettings = async (req: Request) => {
   const body = (await req.json()) as {
-    payment_qr_url?: string;
-    payment_upi_id?: string;
-    payment_account_name?: string;
-    payment_instructions?: string;
+    payment_qr_url?: unknown;
+    payment_upi_id?: unknown;
+    payment_account_name?: unknown;
+    payment_instructions?: unknown;
   };
 
-  if (body.payment_qr_url !== undefined) {
-    await setSetting("payment_qr_url", body.payment_qr_url.trim());
+  const fields: Array<[string, unknown]> = [
+    ["payment_qr_url", body.payment_qr_url],
+    ["payment_upi_id", body.payment_upi_id],
+    ["payment_account_name", body.payment_account_name],
+    ["payment_instructions", body.payment_instructions],
+  ];
+
+  for (const [key, val] of fields) {
+    if (val !== undefined && typeof val !== "string") {
+      return errorResponse(`${key} must be a string`, 400);
+    }
   }
-  if (body.payment_upi_id !== undefined) {
-    await setSetting("payment_upi_id", body.payment_upi_id.trim());
+
+  for (const [key, val] of fields) {
+    if (typeof val === "string") {
+      await setSetting(key, val.trim());
+    }
   }
-  if (body.payment_account_name !== undefined) {
-    await setSetting("payment_account_name", body.payment_account_name.trim());
-  }
-  if (body.payment_instructions !== undefined) {
-    await setSetting("payment_instructions", body.payment_instructions.trim());
+
+  try {
+    revalidatePath("/place-order");
+    revalidatePath("/admin/settings");
+  } catch {
+    /* non-fatal */
   }
 
   const payment = await getPaymentSettings();

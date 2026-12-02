@@ -28,14 +28,17 @@ export const isCartLoaded = atom(false);
 
 let fetched = false;
 
-export async function fetchCart() {
-  if (fetched) return;
+export async function fetchCart(options?: { force?: boolean }) {
+  if (fetched && !options?.force) return;
   fetched = true;
 
   try {
     const res = await fetch("/api/cart");
     if (!res.ok) {
-      if (res.status === 401) return;
+      if (res.status === 401) {
+        fetched = false;
+        return;
+      }
       throw new Error("Failed to fetch cart");
     }
     const json = await res.json();
@@ -82,7 +85,11 @@ export async function addToCart(
     }
 
     fetched = false;
-    fetchCart();
+    try {
+      await fetchCart({ force: true });
+    } catch {
+      /* cart add succeeded; refresh failure shouldn't report error */
+    }
     return "ok";
   } catch {
     cartItems.set(prevItems);
@@ -97,6 +104,7 @@ export async function updateCartQuantity(
   quantity: number,
 ): Promise<AddResult> {
   const prevItems = cartItems.get();
+  const prevQty = prevItems.find((i) => i.id === cartItemId)?.quantity;
   cartItems.set(
     prevItems.map((item) =>
       item.id === cartItemId ? { ...item, quantity } : item,
@@ -116,13 +124,25 @@ export async function updateCartQuantity(
     }
 
     if (!res.ok) {
-      cartItems.set(prevItems);
+      if (prevQty !== undefined) {
+        cartItems.set(
+          cartItems.get().map((item) =>
+            item.id === cartItemId ? { ...item, quantity: prevQty } : item,
+          ),
+        );
+      }
       return "error";
     }
 
     return "ok";
   } catch {
-    cartItems.set(prevItems);
+    if (prevQty !== undefined) {
+      cartItems.set(
+        cartItems.get().map((item) =>
+          item.id === cartItemId ? { ...item, quantity: prevQty } : item,
+        ),
+      );
+    }
     return "error";
   }
 }
@@ -131,6 +151,7 @@ export async function removeFromCart(
   cartItemId: string,
 ): Promise<AddResult> {
   const prevItems = cartItems.get();
+  const removedItem = prevItems.find((item) => item.id === cartItemId);
   cartItems.set(prevItems.filter((item) => item.id !== cartItemId));
 
   try {
@@ -146,13 +167,17 @@ export async function removeFromCart(
     }
 
     if (!res.ok) {
-      cartItems.set(prevItems);
+      if (removedItem) {
+        cartItems.set([...cartItems.get(), removedItem]);
+      }
       return "error";
     }
 
     return "ok";
   } catch {
-    cartItems.set(prevItems);
+    if (removedItem) {
+      cartItems.set([...cartItems.get(), removedItem]);
+    }
     return "error";
   }
 }

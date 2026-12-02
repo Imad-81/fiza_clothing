@@ -152,7 +152,7 @@ export function CategoryManagerClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          files: [{ contentType: file.type, fileName: file.name }],
+          files: [{ contentType: file.type, fileName: file.name, fileSize: file.size }],
         }),
       });
 
@@ -192,6 +192,7 @@ export function CategoryManagerClient({
       setServerError("Network error while uploading image");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 

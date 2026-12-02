@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFocusTrap } from "@/lib/hooks/use-focus-trap";
 
 export interface CustomizationDetailData {
   id: string;
@@ -83,6 +84,19 @@ export default function CustomizeDetailsModal({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeMediaUrl, setActiveMediaUrl] = useState<string | null>(null);
+  const dialogRef = useFocusTrap(Boolean(requestId));
+
+  useEffect(() => {
+    if (!requestId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (activeMediaUrl) setActiveMediaUrl(null);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [requestId, activeMediaUrl, onClose]);
 
   useEffect(() => {
     if (!requestId) return;
@@ -122,7 +136,14 @@ export default function CustomizeDetailsModal({
   const isDeclined = data?.rawStatus === "DECLINED";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-xs sm:p-6">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Customization brief details"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-xs sm:p-6"
+    >
       <div
         className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl transition-all sm:p-8"
         onClick={(e) => e.stopPropagation()}

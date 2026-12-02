@@ -30,6 +30,17 @@ export function handleApiError(error: unknown): NextResponse {
   if (error instanceof ApiError) {
     return errorResponse(error.message, error.statusCode, error.errors);
   }
+  if (error instanceof SyntaxError) {
+    return errorResponse("Invalid JSON request body", 400);
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  ) {
+    return errorResponse("Resource already exists", 409);
+  }
   console.error("Unhandled error:", error);
   return errorResponse("Internal server error", 500);
 }

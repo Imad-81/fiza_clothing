@@ -8,6 +8,7 @@ import { gsap } from "@/lib/animations";
 import MobileDrawer from "@/components/mobile-drawer";
 import SearchOverlay from "@/components/search-overlay";
 import { authClient } from "@/lib/auth-client";
+import { useIsMounted } from "@/lib/hooks/use-is-mounted";
 import { useWishlistCount, fetchWishlist, resetWishlist } from "@/lib/stores/wishlist";
 import { useCartCount, fetchCart, resetCart } from "@/lib/stores/cart";
 import { useLocalCartCount } from "@/lib/stores/local-cart";
@@ -39,6 +40,7 @@ export default function Navbar() {
   const headerRef = useRef<HTMLElement>(null);
   const overlayOpenRef = useRef(false);
 
+  const mounted = useIsMounted();
   const serverCartCount = useCartCount();
   const localCartCount = useLocalCartCount();
   const wishlistCount = useWishlistCount();
@@ -46,7 +48,8 @@ export default function Navbar() {
   const { data: session } = authClient.useSession();
   const [isAdmin, setIsAdmin] = useState(false);
   const loggedIn = !!session;
-  const cartCount = loggedIn ? serverCartCount : localCartCount;
+  const cartCount = !mounted ? 0 : loggedIn ? serverCartCount : localCartCount;
+  const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +81,10 @@ export default function Navbar() {
       : defaultMenSubcategories;
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) {
+      startTransition(() => setIsAdmin(false));
+      return;
+    }
     let cancelled = false;
     fetch("/api/admin/me")
       .then((r) => r.json())
@@ -86,11 +92,15 @@ export default function Navbar() {
         if (!cancelled) setIsAdmin(j.success && j.data?.admin === true);
       })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
+
   const handleSignOut = () => {
     resetWishlist();
     resetCart();
+    setIsAdmin(false);
     authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
@@ -150,8 +160,42 @@ export default function Navbar() {
     if (session) {
       fetchWishlist();
       fetchCart();
+    } else {
+      resetWishlist();
+      resetCart();
     }
   }, [session]);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accountOpen && !activeDropdown) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAccountOpen(false);
+        setActiveDropdown(null);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        accountOpen &&
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [accountOpen, activeDropdown]);
 
   useEffect(() => {
     startTransition(() => {
@@ -186,6 +230,8 @@ export default function Navbar() {
         onMouseLeave={hide}
       >
         <button
+          type="button"
+          onClick={() => setActiveDropdown(isOpen ? null : key)}
           aria-expanded={isOpen}
           aria-haspopup="menu"
           className={`flex items-center gap-1 text-sm font-medium uppercase tracking-wider transition-colors hover:text-brand-gold ${
@@ -309,7 +355,7 @@ export default function Navbar() {
               </svg>
             </button>
 
-            <div className="relative">
+            <div ref={accountMenuRef} className="relative">
               {loggedIn ? (
                 <>
                   <button
@@ -486,6 +532,7 @@ export default function Navbar() {
         onClose={() => setMobileOpen(false)}
         womenSubcategories={womenSubcategories}
         menSubcategories={menSubcategories}
+        isAdmin={isAdmin}
       />
     </>
   );

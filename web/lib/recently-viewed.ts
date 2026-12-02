@@ -58,6 +58,7 @@ export function getRecentlyViewed(): RecentlyViewedProduct[] {
 export function clearRecentlyViewed() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     cached = EMPTY;
     window.dispatchEvent(new Event(CHANGE_EVENT));
   } catch {

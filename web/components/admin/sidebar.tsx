@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AdminSignOut } from "@/components/admin/admin-sign-out";
 
+const SHOW_CUSTOMIZE = false;
+
 const navItems = [
   { label: "Dashboard", href: "/admin" },
   { label: "Orders", href: "/admin/orders" },
   { label: "Products", href: "/admin/products" },
   { label: "Categories", href: "/admin/categories" },
-  { label: "Bespoke", href: "/admin/customize" },
+  ...(SHOW_CUSTOMIZE ? [{ label: "Bespoke", href: "/admin/customize" }] : []),
   { label: "Settings", href: "/admin/settings" },
 ];
 

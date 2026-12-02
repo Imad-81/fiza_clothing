@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { clearLocalCart, localCartItems } from "@/lib/stores/local-cart";
+import { fetchCart, resetCart } from "@/lib/stores/cart";
+import { sanitizeCallbackUrl } from "@/lib/urls";
 
-export default function SignUpClient() {
+function SignUpForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackURL = sanitizeCallbackUrl(searchParams.get("callbackURL"), "/");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -43,8 +48,8 @@ export default function SignUpClient() {
     setLoading(true);
 
     const { error: authError } = await authClient.signUp.email({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim(),
       password,
     });
 
@@ -54,7 +59,23 @@ export default function SignUpClient() {
       return;
     }
 
-    router.push("/");
+    const localItems = localCartItems.get();
+    if (localItems.length > 0) {
+      try {
+        await fetch("/api/cart/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: localItems }),
+        });
+        clearLocalCart();
+        resetCart();
+        await fetchCart();
+      } catch {
+        /* merge is best-effort */
+      }
+    }
+
+    router.push(callbackURL);
     router.refresh();
   };
 
@@ -146,12 +167,24 @@ export default function SignUpClient() {
       <p className="mt-6 text-center text-sm text-brand-text/60">
         Already have an account?{" "}
         <Link
-          href="/sign-in"
+          href={
+            callbackURL !== "/"
+              ? `/sign-in?callbackURL=${encodeURIComponent(callbackURL)}`
+              : "/sign-in"
+          }
           className="font-medium text-brand-gold transition-colors hover:text-brand-primary"
         >
           Sign In
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function SignUpClient() {
+  return (
+    <Suspense fallback={null}>
+      <SignUpForm />
+    </Suspense>
   );
 }

@@ -12,33 +12,39 @@ export const POST = requireAuth(
   withErrorHandler(async (req: Request) => {
     const session = (await getSession())!;
 
-  const { productId } = await req.json();
+    const { productId } = await req.json();
 
-  if (!productId || typeof productId !== "string") {
-    return errorResponse("productId is required", 400);
-  }
+    if (!productId || typeof productId !== "string") {
+      return errorResponse("productId is required", 400);
+    }
 
-  const product = await prisma.product.findFirst({
-    where: { id: productId, deletedAt: null },
-    select: { id: true },
-  });
+    const product = await prisma.product.findFirst({
+      where: { id: productId, deletedAt: null },
+      select: { id: true },
+    });
 
-  if (!product) {
-    return notFoundResponse("Product");
-  }
+    if (!product) {
+      return notFoundResponse("Product");
+    }
 
-  const existing = await prisma.wishlistItem.findFirst({
-    where: { userId: session.user.id, productId },
-  });
+    const existing = await prisma.wishlistItem.findUnique({
+      where: {
+        userId_productId: { userId: session.user.id, productId },
+      },
+    });
 
-  if (existing) {
-    return successResponse({ wishlisted: true });
-  }
+    if (existing) {
+      return successResponse({ wishlisted: true });
+    }
 
-  await prisma.wishlistItem.create({
-    data: { userId: session.user.id, productId },
-  });
+    await prisma.wishlistItem.upsert({
+      where: {
+        userId_productId: { userId: session.user.id, productId },
+      },
+      update: {},
+      create: { userId: session.user.id, productId },
+    });
 
-  return successResponse({ wishlisted: true }, 201);
+    return successResponse({ wishlisted: true }, 201);
   }),
 );
